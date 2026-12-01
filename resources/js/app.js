@@ -1,6 +1,3 @@
-// Laravel's axios setup (resources/js/bootstrap.js), not the Bootstrap CSS framework.
-import './bootstrap';
-
 // Alpine.js for the UI kit layouts (resources/views/layouts), as ui-kit/laravel/INSTALL.md §3.
 import Alpine from 'alpinejs';
 import { registerUiKit } from '../../ui-kit/laravel/js/index.js';
