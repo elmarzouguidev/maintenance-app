@@ -98,7 +98,7 @@
                         </div>
                         <div class="flex justify-end gap-2">
                             @can('bcommandes.delete')
-                                <x-admin.button variant="ghost" size="sm" icon="trash" x-on:click="removeArticle(@js($article->uuid))">Supprimer</x-admin.button>
+                                <x-admin.button variant="ghost" size="sm" icon="trash" x-on:click="removeArticle({{ \Illuminate\Support\Js::from($article->uuid) }})">Supprimer</x-admin.button>
                             @endcan
                             <x-admin.button type="submit" variant="secondary" size="sm" form="{{ $articleForm }}">Mettre à jour l’article</x-admin.button>
                         </div>

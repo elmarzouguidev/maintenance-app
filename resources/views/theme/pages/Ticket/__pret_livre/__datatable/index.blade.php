@@ -110,7 +110,7 @@
                                         <x-admin.badge variant="neutral">Livré</x-admin.badge>
                                     @elseif ($ticket->livrable)
                                         @if ($confirmsDelivery)
-                                            <x-admin.button size="sm" icon="truck" x-on:click="openDelivery(@js($ticket->uuid), @js((string) $ticket->code))">Confirmer la livraison</x-admin.button>
+                                            <x-admin.button size="sm" icon="truck" x-on:click="openDelivery({{ \Illuminate\Support\Js::from($ticket->uuid) }}, {{ \Illuminate\Support\Js::from((string) $ticket->code) }})">Confirmer la livraison</x-admin.button>
                                         @else
                                             <span class="text-caption text-fg-muted">Livraison autorisée</span>
                                         @endif

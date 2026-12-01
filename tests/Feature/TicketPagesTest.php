@@ -242,6 +242,24 @@ it('lets an admin release a ready ticket and the reception confirm its delivery'
         ->and($ticket->delivery()->count())->toBe(1);
 });
 
+it('lets a SuperAdmin open the delivery dialog of a released ticket and confirm the delivery', function () {
+    insertTicketStatuses();
+    $ticket = insertTicket($this->client->id, '1042', ['etat' => Etat::REPARABLE, 'status' => Status::PRET_A_ETRE_LIVRE, 'livrable' => true]);
+
+    $this->get(route('admin:tickets.livrable'))
+        ->assertOk()
+        ->assertSee('x-on:click="openDelivery(\''.$ticket->uuid.'\', \'1042\')"', false)
+        ->assertDontSee('@js(', false);
+
+    $this->post(route('admin:tickets.livrablePost'), ['ticket' => $ticket->uuid, 'date_end' => '2026-12-01', 'mode' => 'parmoi'])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    expect((int) $ticket->fresh()->status)->toBe(Status::LIVRE)
+        ->and($ticket->delivery()->count())->toBe(1)
+        ->and($ticket->warranty()->count())->toBe(1);
+});
+
 it('lists the tickets to deliver one step at a time with the count of every step', function () {
     insertTicket($this->client->id, '1042', ['etat' => Etat::REPARABLE, 'status' => Status::PRET_A_ETRE_LIVRE]);
     insertTicket($this->client->id, '1043', ['etat' => Etat::NON_REPARABLE, 'status' => Status::RETOUR_NON_REPARABLE]);
