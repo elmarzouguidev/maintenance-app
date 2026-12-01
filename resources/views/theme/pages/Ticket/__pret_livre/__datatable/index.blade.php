@@ -1,9 +1,10 @@
 {{--
     Tickets ready to leave: tickets.livrable, one step at a time (App\Support\DeliveryBoard:
     repaired, not repairable, estimate refused) as kit filter cards with their count, the
-    selected step paginated, newest first. Admins release a ticket (tickets.livrablePostAdmin);
-    Reception then records the delivery in one shared dialog (tickets.livrablePost: date, mode,
-    customer's name, note). One form: the search (?q=: number, device, reference or client),
+    selected step paginated, newest first. A SuperAdmin or an admin releases a ticket
+    (tickets.livrablePostAdmin); the delivery agent (User::confirmsDeliveries(): Reception or the
+    permission, never a SuperAdmin as such) then records the delivery in one shared dialog
+    (tickets.livrablePost: date, mode, customer's name, note). One form: the search (?q=: number, device, reference or client),
     client, d-m-Y dates (converted on submit); periods. A search or filter opens the first step
     with results.
 --}}
@@ -14,7 +15,7 @@
 @section('content')
     @php
         $user = auth()->user();
-        $confirmsDelivery = $user->can('ticket.delivery.confirm');
+        $confirmsDelivery = $user->confirmsDeliveries();
         $releasesDelivery = $user->can('ticket.delivery.admin_confirm');
         $filters = (array) request()->input('appFilter', []);
         $kept = array_filter(\Illuminate\Support\Arr::only($filters, ['GetClient']), fn ($value) => $value !== null && $value !== '');

@@ -88,6 +88,16 @@ class User extends Authenticatable
     }
 
     /**
+     * Hands repaired tickets over and confirms their delivery (ticket.delivery.confirm, the
+     * Reception role or the permission given directly). checkPermissionTo, not can(): a SuperAdmin
+     * authorizes deliveries (ticket.delivery.admin_confirm) but does not confirm them.
+     */
+    public function confirmsDeliveries(): bool
+    {
+        return $this->checkPermissionTo('ticket.delivery.confirm');
+    }
+
+    /**
      * Writes the diagnostic report of $ticket: assigned to them (diagnostic.edit), or any assigned
      * ticket (diagnostic.manage_assigned).
      */

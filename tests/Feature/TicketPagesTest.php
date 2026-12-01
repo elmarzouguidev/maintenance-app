@@ -242,16 +242,29 @@ it('lets an admin release a ready ticket and the reception confirm its delivery'
         ->and($ticket->delivery()->count())->toBe(1);
 });
 
-it('lets a SuperAdmin open the delivery dialog of a released ticket and confirm the delivery', function () {
+it('lets the delivery agent confirm a released ticket, not the SuperAdmin who released it', function () {
     insertTicketStatuses();
     $ticket = insertTicket($this->client->id, '1042', ['etat' => Etat::REPARABLE, 'status' => Status::PRET_A_ETRE_LIVRE, 'livrable' => true]);
+    $delivery = ['ticket' => $ticket->uuid, 'date_end' => '2026-12-01', 'mode' => 'parmoi'];
 
     $this->get(route('admin:tickets.livrable'))
         ->assertOk()
+        ->assertSee('Livraison autorisée')
+        ->assertDontSee('x-on:click="openDelivery(', false)
+        ->assertDontSee('<dialog id="confirm-delivery"', false);
+    $this->post(route('admin:tickets.livrablePost'), $delivery)->assertForbidden();
+    expect((int) $ticket->fresh()->status)->toBe(Status::PRET_A_ETRE_LIVRE);
+
+    $agent = User::factory()->create();
+    $agent->givePermissionTo(collect(['ticket.delivery.browse', 'ticket.delivery.confirm'])->map(fn (string $name) => Permission::findOrCreate($name, 'admin')));
+
+    $this->actingAs($agent)
+        ->get(route('admin:tickets.livrable'))
+        ->assertOk()
         ->assertSee('x-on:click="openDelivery(\''.$ticket->uuid.'\', \'1042\')"', false)
         ->assertDontSee('@js(', false);
-
-    $this->post(route('admin:tickets.livrablePost'), ['ticket' => $ticket->uuid, 'date_end' => '2026-12-01', 'mode' => 'parmoi'])
+    $this->actingAs($agent)
+        ->post(route('admin:tickets.livrablePost'), $delivery)
         ->assertRedirect()
         ->assertSessionHasNoErrors();
 
