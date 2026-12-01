@@ -12,6 +12,7 @@ use App\Models\Finance\Company;
 use App\Models\Finance\Estimate;
 use App\Models\Finance\Invoice;
 use App\Models\Ticket;
+use App\Models\User;
 use App\Models\Utilities\Delivery;
 use App\Repositories\Client\ClientInterface;
 use App\Support\DeliveryBoard;
@@ -31,27 +32,11 @@ class DashboardController extends Controller
 
     public function index()
     {
-        $allTicket = Ticket::all(['status', 'etat', 'can_invoiced']);
-
-        $ticketsLast = $allTicket->filter(function ($ticket) {
-            return $ticket->user_id == null
-                &&
-                $ticket->status == Status::NON_TRAITE
-                ||
-                $ticket->etat == Etat::NON_DIAGNOSTIQUER;
-        })->count();
-
-        $ticketsPret = $allTicket->filter(function ($ticket) {
-            return $ticket->pret_a_facture == true
-                &&
-                $ticket->status == Status::PRET_A_ETRE_LIVRE;
-        })->count();
-
-        $tickets = $allTicket->filter(function ($ticket) {
-            return $ticket->can_invoiced == true;
-        })->count();
-
-        $ticketsCount = $allTicket->count();
+        // Each ticket card counts what the page it opens lists (no ticket is loaded: counts only).
+        $ticketsLast = Ticket::query()->newTickets();
+        $ticketsPret = $this->deliverableTickets(auth()->user())->where('status', Status::PRET_A_ETRE_LIVRE)->count();
+        $tickets = Ticket::query()->awaitingInvoice()->count();
+        $ticketsCount = Ticket::query()->count();
 
         if (request()->has('appFilter') && request()->filled('appFilter')) {
             // QueryBuilderRequest::setArrayValueDelimiter('|');
@@ -286,10 +271,7 @@ class DashboardController extends Controller
         abort_unless($user->can('ticket.delivery.browse') || $user->can('ticket.delivery.browse_all'), 403);
         $narrowed = (request()->has('appFilter') && request()->filled('appFilter')) || TicketBoard::search() !== '';
 
-        $tickets = QueryBuilder::for(Ticket::query()
-            ->whereIn('etat', [Etat::REPARABLE, Etat::NON_REPARABLE])
-            ->whereIn('status', array_column(DeliveryBoard::steps(), 'status'))
-            ->when(! $narrowed && ! $user->can('ticket.delivery.browse_all'), fn (Builder $query) => $query->where('livrable', true)))
+        $tickets = QueryBuilder::for($this->deliverableTickets($user, $narrowed))
             ->allowedFilters(
                 AllowedFilter::scope('GetStartDate', 'filters_start_date'),
                 AllowedFilter::scope('GetEndDate', 'filters_end_date'),
@@ -314,6 +296,21 @@ class DashboardController extends Controller
                 ->withQueryString(),
             'clients' => app(ClientInterface::class)->select(['id', 'entreprise', 'uuid'])->get(),
         ]);
+    }
+
+    /**
+     * The tickets the deliveries page lists for $user (the statuses of App\Support\DeliveryBoard):
+     * every one with ticket.delivery.browse_all; with ticket.delivery.browse only those an admin
+     * released (livrable), unless searching or filtering ($narrowed).
+     *
+     * @return Builder<Ticket>
+     */
+    private function deliverableTickets(User $user, bool $narrowed = false): Builder
+    {
+        return Ticket::query()
+            ->whereIn('etat', [Etat::REPARABLE, Etat::NON_REPARABLE])
+            ->whereIn('status', array_column(DeliveryBoard::steps(), 'status'))
+            ->when(! $narrowed && ! $user->can('ticket.delivery.browse_all'), fn (Builder $query) => $query->where('livrable', true));
     }
 
     public function confirmLivrable(TicketLivrableFormRequest $request)
@@ -365,11 +362,7 @@ class DashboardController extends Controller
 
     public function invoiceable2()
     {
-        $tickets = Ticket::whereEtat(Etat::REPARABLE)
-            ->whereIn('status', [Status::LIVRE])
-            ->whereDoesntHave('invoice')
-            ->whereDoesntHave('invoices')
-            ->where('can_invoiced', true)
+        $tickets = Ticket::query()->awaitingInvoice()
             ->with('client:id,entreprise', 'technicien:id,nom,prenom')
             ->latest()
             ->paginate(self::TICKETS_PER_PAGE)

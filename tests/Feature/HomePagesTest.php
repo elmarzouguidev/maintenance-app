@@ -1,5 +1,7 @@
 <?php
 
+use App\Constants\Etat;
+use App\Constants\Status;
 use App\Models\Client;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -51,6 +53,31 @@ it('applies a period filter', function () {
         ->get(route('admin:home', ['appFilter' => ['GetPeriod' => 1, 'GetCompany' => 1]]))
         ->assertOk()
         ->assertSee('Chiffres de la période choisie.');
+});
+
+it('counts on each ticket card what the page it opens lists', function () {
+    $admin = User::factory()->create();
+    $admin->assignRole(Role::findOrCreate('SuperAdmin', 'admin'));
+    $technician = User::factory()->create();
+    insertTicket($this->client->id, '1001');
+    insertTicket($this->client->id, '1002', ['user_id' => $technician->id]);
+    insertTicket($this->client->id, '1003', ['etat' => Etat::REPARABLE, 'status' => Status::PRET_A_ETRE_LIVRE, 'livrable' => true]);
+    insertTicket($this->client->id, '1004', ['etat' => Etat::REPARABLE, 'status' => Status::PRET_A_ETRE_LIVRE, 'can_invoiced' => true]);
+    insertTicket($this->client->id, '1005', ['etat' => Etat::REPARABLE, 'status' => Status::LIVRE, 'can_invoiced' => true]);
+
+    $this->actingAs($admin)
+        ->withViewErrors([])
+        ->get(route('admin:home'))
+        ->assertOk()
+        ->assertViewHas('ticketsLast', 1)
+        ->assertViewHas('ticketsPret', 2)
+        ->assertViewHas('tickets', 1)
+        ->assertViewHas('ticketsCount', 5);
+
+    $this->actingAs(userWithPermissions(receptionPermissions()))
+        ->get(route('admin:home'))
+        ->assertOk()
+        ->assertViewHas('ticketsPret', 1);
 });
 
 it('shows a technician only the tickets', function () {

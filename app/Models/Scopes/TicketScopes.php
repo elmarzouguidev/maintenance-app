@@ -3,6 +3,7 @@
 namespace App\Models\Scopes;
 
 use App\Constants\Etat;
+use App\Constants\Status;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -21,6 +22,19 @@ trait TicketScopes
 
             $query->orWhereHas('client', fn (Builder $query) => $query->where('entreprise', 'like', '%'.$search.'%'));
         }));
+    }
+
+    /**
+     * Delivered repaired tickets that may be invoiced and have no invoice yet (the "to invoice"
+     * list and the dashboard card).
+     */
+    public function scopeAwaitingInvoice(Builder $query): void
+    {
+        $query->where('etat', Etat::REPARABLE)
+            ->where('status', Status::LIVRE)
+            ->where('can_invoiced', true)
+            ->whereDoesntHave('invoice')
+            ->whereDoesntHave('invoices');
     }
 
     public function scopeFiltersStatus($query, $status)
