@@ -1,5 +1,8 @@
-@extends('errors::minimal')
+@extends('errors.minimal')
 
-@section('title', __('Server Error'))
+@section('title', 'Erreur du serveur')
 @section('code', '500')
-@section('message', __('Server Error'))
+@section('message', "Une erreur inattendue s’est produite. Réessayez dans un instant ; si elle persiste, prévenez l’administrateur.")
+@section('actions')
+    <x-admin.button href="{{ url('/') }}" icon="home">Retour à l’accueil</x-admin.button>
+@endsection
