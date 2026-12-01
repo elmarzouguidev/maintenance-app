@@ -14,7 +14,7 @@ This file is updated in every migration batch.
 
 IDs are stable (gaps are fine): refer to an item by its ID in commits and batch notes.
 
-_Last updated: 2026-11-25, K2 complete: every screen on the UI kit; Livewire, the Bootstrap layout and the Skote assets removed._
+_Last updated: 2026-12-01: error pages, PDFs and e-mails on the new design; BL-91 logged._
 
 ## Open
 
@@ -86,6 +86,7 @@ _Last updated: 2026-11-25, K2 complete: every screen on the UI kit; Livewire, th
 | BL-52 | `resources/views/vendor/invoices/` | Published views of `laraveldaily/laravel-invoices`, which the Laravel 13 upgrade also removed from `composer.json`. | None | **Dead** |
 | BL-84 | `routes/app-routes/commercial_routes.php` (`bills.addBill.avoir`, `bills.storeBill.avoir`, `bills.delete.avoir`), `theme/pages/Commercial/Bill/__detail` | The three credit note payment routes point to `BillController::addBillAvoir()`, `storeBillAvoir()` and `delete()`, which do not exist; nothing links to them. The payment overview views had no route (deleted in K2). | None | **Deleted** 2026-11-25: the three routes and the unused `InvoiceAvoir::add_bill` accessor |
 | BL-89 | `routes/app-routes/routes.php` (`reparations.index`, `reparations.complet`), `theme/pages/Reparation/index`, `Reparation/__list/*` | The two routes point to `ReparationController::index()` and `repearComplet()`, which do not exist; the repair list views had no live route (deleted in K2 with `Diagnostic/__list/__pagination`). | None | **Deleted** 2026-11-25: the two routes |
+| BL-91 | `Tools\EmailTemplateController`, `MailFormRequest`, `Models\Tools\MailTemplates`, `theme/Emails/mail_template.blade.php` | An e-mail template editor with no route: `store()` / `update()` write the posted content into `resources/views/theme/Emails/{name}.blade.php`, a Blade file the app then compiles. Routed again, it would let a user run arbitrary PHP on the server (and `name` is not checked against `../`). | None today (no route); High if routed | **Dead**: proposal, delete the controller, request, model, view and the `mail_templates` table |
 
 ## Fixed
 

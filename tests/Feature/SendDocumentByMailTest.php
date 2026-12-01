@@ -3,7 +3,11 @@
 use App\Actions\Commercial\SendDocumentByMail;
 use App\Mail\Commercial\Invoice\SendInvoiceMail;
 use App\Models\Client;
+use App\Models\Finance\BCommand;
+use App\Models\Finance\Company;
+use App\Models\Finance\Estimate;
 use App\Models\Finance\Invoice;
+use App\Models\Finance\InvoiceAvoir;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\Mailable;
@@ -91,3 +95,26 @@ it('does not send without any address', function () {
 
     Mail::assertNothingSent();
 });
+
+it('renders the invoice e-mail with the company identity and a summary', function () {
+    $html = (new SendInvoiceMail($this->invoice->load('company', 'client', 'articles')))->render();
+
+    expect($html)->toContain('Veuillez trouver ci-joint notre facture N° <strong>00042</strong>')
+        ->toContain('CASA MAINTENANCE')
+        ->toContain('Montant TTC')
+        ->toContain('120.00 DH');
+});
+
+it('renders every document e-mail on the shared layout', function (string $view, string $model, array $attributes, string $expected) {
+    $document = (new $model)->forceFill(['code' => '00007', ...$attributes]);
+    $document->setRelation('company', Company::findOrFail(1));
+    $document->setRelation('provider', null);
+
+    expect(view($view, ['data' => $document])->render())
+        ->toContain($expected)
+        ->toContain('Cordialement');
+})->with([
+    'credit note' => ['theme.Emails.Commercial.InvoiceAvoir.SendInvoiceAvoirMail', InvoiceAvoir::class, ['invoice_date' => '2026-11-20', 'price_total' => 60], 'notre avoir N° <strong>00007</strong>'],
+    'estimate' => ['theme.Emails.Commercial.Estimate.SendEstimateMail', Estimate::class, ['estimate_date' => '2026-11-20', 'due_date' => '2026-12-05', 'price_total' => 60], 'notre devis N° <strong>00007</strong>'],
+    'purchase order' => ['theme.Emails.Commercial.BC.SendBCMail', BCommand::class, ['date_command' => '2026-11-20', 'price_total' => 60], 'notre bon de commande N° <strong>00007</strong>'],
+]);

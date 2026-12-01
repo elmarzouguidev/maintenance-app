@@ -1,17 +1,14 @@
-<div class="text" style="padding: 0 2.5em;">
-    <p>Cher client,</p>
-    <p> Veuillez trouver en pièce jointe la facture <strong>{{$data->code}}</strong> .</p>
-    <p> Détails de facture :</p>
-    <ul>
-        <li><strong>N° de facture:</strong> {{$data->code}}</li>
-        <li><strong>Date:</strong> {{$data->invoice_date->format('d-m-Y')}}</li>
-        <li><strong>Montant: </strong> MAD {{ $data->formated_price_total }}</li>
-    </ul>
-    {{--<p>
-        Si vous n'avez toujours pas communiqué votre ICE, merci de nous l'envoyer en
-        réponse à ce mail ou à l'adresse {{$data->company->email}}.
+@extends('theme.Emails.layout')
 
-        Notre service reste à votre disposition .
-        pour toute demande veuillez nous contacter sur l'email suivant {{$data->company->email}}.
-    </p>--}}
-</div>
+@section('preheader', 'Facture N° '.$data->code.' en pièce jointe.')
+
+@section('content')
+    <p style="margin: 0;">Bonjour,</p>
+    <p style="margin: 12px 0 0 0;">Veuillez trouver ci-joint notre facture N° <strong>{{ $data->code }}</strong>.</p>
+    @include('theme.Emails.partials.summary', ['rows' => [
+        ['Facture', $data->code],
+        ['Date', $data->invoice_date?->format('d/m/Y')],
+        ['Échéance', $data->due_date?->format('d/m/Y') ?? '—'],
+        ['Montant TTC', $data->formated_price_total.' DH'],
+    ]])
+@endsection

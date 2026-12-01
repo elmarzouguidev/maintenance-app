@@ -1,18 +1,13 @@
-<div class="text" style="padding: 0 2.5em;">
+@extends('theme.Emails.layout')
 
-    <p>Cher {{optional($data->provider)->entreprise}},</p>
-    <p> Veuillez trouver en pièce jointe le BC N° <strong>{{$data->code}}</strong> .</p>
-    <p> Détails de BC :</p>
-    <ul>
-        <li><strong>N° de BC:</strong> {{$data->code}}</li>
-        <li><strong>Date:</strong> {{$data->date_command->format('d-m-Y')}}</li>
-        {{--<li><strong>Montant: </strong> MAD {{ $data->formated_price_total }}</li>--}}
-    </ul>
-    {{--<p>
-        {{--Si vous n'avez toujours pas communiqué votre ICE, merci de nous l'envoyer en
-        réponse à ce mail ou à l'adresse {{$data->company->email}}.
+@section('preheader', 'Bon de commande N° '.$data->code.' en pièce jointe.')
 
-        Notre service reste à votre disposition .
-        pour toute demande veuillez nous contacter sur l'email suivant {{optional($data->company)->email}}.
-    </p>--}}
-</div>
+@section('content')
+    <p style="margin: 0;">Bonjour{{ optional($data->provider)->entreprise ? ' '.$data->provider->entreprise : '' }},</p>
+    <p style="margin: 12px 0 0 0;">Veuillez trouver ci-joint notre bon de commande N° <strong>{{ $data->code }}</strong>. Merci de nous confirmer sa bonne réception et le délai de livraison.</p>
+    @include('theme.Emails.partials.summary', ['rows' => [
+        ['Bon de commande', $data->code],
+        ['Date', $data->date_command?->format('d/m/Y')],
+        ['Montant TTC', $data->formated_price_total.' DH'],
+    ]])
+@endsection
