@@ -4,20 +4,14 @@ namespace App\Http\Controllers\Administration\PermissionRole;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Application\PermissionRole\PermissionFormRequest;
-use App\Http\Requests\Application\PermissionRole\RoleFormRequest;
 use Illuminate\Http\Request;
 use Spatie\Permission\Models\Permission;
-use Spatie\Permission\Models\Role;
 
+/**
+ * The permissions list (roles were removed on 2026-12-01: users get permissions directly).
+ */
 class PermissionRoleController extends Controller
 {
-    public function index()
-    {
-        $roles = Role::paginate(10);
-
-        return view('theme.pages.PermissionRole.Role.index', compact('roles'));
-    }
-
     public function indexPermission()
     {
         $permissions = Permission::paginate(10);
@@ -25,34 +19,11 @@ class PermissionRoleController extends Controller
         return view('theme.pages.PermissionRole.Permission.index', compact('permissions'));
     }
 
-    public function createRole(RoleFormRequest $request)
-    {
-        /**Okey  */
-        Role::create(['name' => $request->name, 'guard_name' => 'admin']);
-
-        return redirect()->back()->with('success', 'Le role  a éte ajouter  avec success');
-    }
-
     public function createPermission(PermissionFormRequest $request)
     {
         Permission::create(['name' => $request->name, 'guard_name' => 'admin']);
 
         return redirect()->back()->with('success', 'La Permission  a éte ajouter  avec success');
-    }
-
-    public function deleteRole(Request $request)
-    {
-        $request->validate(['roleId' => 'required|integer']);
-
-        $role = Role::findOrFail($request->roleId);
-
-        if ($role) {
-            // $role->delete();
-
-            return redirect()->back()->with('success', 'Le role  a éte supprimer  avec success');
-        }
-
-        return redirect()->back()->with('success', 'un problem a été détécter ... ');
     }
 
     public function deletePermission(Request $request)

@@ -33,14 +33,13 @@
 
                 <x-admin.detail-section title="Accès">
                     <dl class="grid gap-4 sm:grid-cols-2">
-                        <x-admin.detail-item label="Rôles">
-                            <span class="flex flex-wrap gap-1.5">
-                                @forelse ($user->getRoleNames() as $role)
-                                    <x-admin.badge>{{ $role }}</x-admin.badge>
-                                @empty
-                                    <span class="text-fg-muted">Aucun rôle</span>
-                                @endforelse
-                            </span>
+                        <x-admin.detail-item label="Permissions">
+                            @if ($user->hasRole('SuperAdmin'))
+                                <x-admin.badge>Super administrateur</x-admin.badge>
+                            @else
+                                @php($permissionCount = $user->getDirectPermissions()->count())
+                                <span class="tabular-nums">{{ $permissionCount }}</span> {{ $permissionCount > 1 ? 'permissions' : 'permission' }}
+                            @endif
                         </x-admin.detail-item>
                         <x-admin.detail-item label="Compte">{{ $user->active ? 'Actif' : 'Désactivé' }}</x-admin.detail-item>
                     </dl>

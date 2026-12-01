@@ -1,4 +1,4 @@
-{{-- Add a user (K2, SuperAdmin): the kit card form. Same fields as before; one role at creation. --}}
+{{-- Add a user (admin.create): the account only; the permissions are chosen next, on their own page. --}}
 @extends('layouts.admin')
 
 @section('title', 'Ajouter un utilisateur')
@@ -17,8 +17,9 @@
                 <x-admin.form-input name="email" type="email" label="E-mail" required inputmode="email" autocomplete="off" />
                 <x-admin.form-input name="telephone" type="tel" label="Téléphone" inputmode="tel" autocomplete="off" help="Numéro marocain, ex. 0612345678." />
                 <x-admin.form-input name="password" type="password" label="Mot de passe" required autocomplete="new-password" />
-                <x-admin.form-select name="role" label="Rôle" :options="$roles->pluck('name', 'name')->all()" placeholder="Choisir un rôle" required />
             </div>
+
+            <p class="text-small text-fg-muted">Le nouvel utilisateur n’a aucune permission : vous les choisirez à l’étape suivante.</p>
 
             <div class="flex flex-col-reverse gap-3 border-t border-line pt-6 sm:flex-row sm:justify-end">
                 <x-admin.button href="{{ route('admin:admins') }}" variant="secondary">Annuler</x-admin.button>

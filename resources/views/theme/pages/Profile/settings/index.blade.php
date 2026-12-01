@@ -1,14 +1,14 @@
 {{--
     Profile settings (K2): the kit settings pattern, section tabs as links (?tab=) then the form.
-    "Mes informations" for everyone; "Société" (the company logo) for Admin and SuperAdmin only,
-    as before (isAdmin()).
+    "Mes informations" for everyone; "Société" (the company logo) with companies.edit, the
+    permission the Admin role gave (it checked the Admin and SuperAdmin roles until 2026-12-01).
 --}}
 @extends('layouts.admin')
 
 @section('title', 'Paramètres du compte')
 
 @php
-    $canEditCompany = isAdmin();
+    $canEditCompany = auth()->user()->can('companies.edit');
     $activeTab = $canEditCompany && request('tab') === 'company' ? 'company' : 'account';
     $tabs = array_filter([
         'account' => ['label' => 'Mes informations', 'icon' => 'user'],

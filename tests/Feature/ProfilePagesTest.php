@@ -3,7 +3,7 @@
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
-use Spatie\Permission\Models\Role;
+use Spatie\Permission\Models\Permission;
 
 /*
  * K2: my profile and my settings (theme/pages/Profile) on the UI kit layout.
@@ -15,7 +15,10 @@ beforeEach(function () {
     useFakeViteServer();
 });
 
-function profileUser(array $roles = []): User
+/**
+ * @param  list<string>  $permissions
+ */
+function profileUser(array $permissions = []): User
 {
     $user = User::factory()->create([
         'prenom' => 'Amal',
@@ -25,20 +28,20 @@ function profileUser(array $roles = []): User
         'password' => Hash::make('ancien-secret'),
     ]);
 
-    foreach ($roles as $role) {
-        $user->assignRole(Role::findOrCreate($role, 'admin'));
+    foreach ($permissions as $permission) {
+        $user->givePermissionTo(Permission::findOrCreate($permission, 'admin'));
     }
 
     return $user;
 }
 
 it('shows the signed-in user\'s details instead of the demo profile', function () {
-    $this->actingAs(profileUser(['Reception']))
+    $this->actingAs(profileUser(['ticket.delivery.browse', 'ticket.delivery.confirm']))
         ->get(route('admin:profile.index'))
         ->assertOk()
         ->assertSee('<title>Mon profil - CASAMAINTENANCE</title>', false)
         ->assertSee('http://vite.test/resources/css/ui-kit.css', false)
-        ->assertSeeInOrder(['Amal Benali', 'amal@example.com', 'Amal', 'Benali', '0612345678', 'Reception'])
+        ->assertSeeInOrder(['Amal Benali', 'amal@example.com', 'Amal', 'Benali', '0612345678', 'Permissions', '2</span> permissions'], false)
         ->assertSee('href="'.route('admin:profile.settings').'"', false)
         ->assertDontSee('Cynthia');
 });
@@ -54,8 +57,8 @@ it('shows the information form with the user\'s values and no company tab to a n
         ->assertDontSee('action="'.route('admin:profile.settings.update.company').'"', false);
 });
 
-it('shows the company tab with the logo field to an admin', function () {
-    $this->actingAs(profileUser(['Admin']))
+it('shows the company tab with the logo field to a user with companies.edit', function () {
+    $this->actingAs(profileUser(['companies.edit']))
         ->get(route('admin:profile.settings', ['tab' => 'company']))
         ->assertOk()
         ->assertSee('Sections des paramètres')

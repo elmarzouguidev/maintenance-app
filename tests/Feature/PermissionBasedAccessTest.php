@@ -6,7 +6,6 @@ use App\Models\Client;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
-use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 /*
@@ -15,17 +14,6 @@ use Spatie\Permission\Models\Role;
  */
 
 uses(RefreshDatabase::class);
-
-/**
- * @param  list<string>  $permissions
- */
-function userWithPermissions(array $permissions): User
-{
-    $user = User::factory()->create(['active' => true]);
-    $user->givePermissionTo(collect($permissions)->map(fn (string $name) => Permission::findOrCreate($name, 'admin')));
-
-    return $user;
-}
 
 beforeEach(function () {
     useFakeViteServer();

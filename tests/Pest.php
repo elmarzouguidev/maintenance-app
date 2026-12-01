@@ -3,10 +3,12 @@
 use App\Constants\Etat;
 use App\Constants\Status;
 use App\Models\Ticket;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\Str;
+use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
 /*
@@ -66,4 +68,19 @@ function insertTicket(int $clientId, string $code, array $attributes = []): Tick
 function insertTicketStatuses(): void
 {
     DB::table('statuses')->insert(collect(Status::TICKET_STATUS)->map(fn (int $id, string $slug): array => ['id' => $id, 'uuid' => (string) Str::uuid(), 'name' => __('status.statuses.'.$id), 'slug' => $slug])->values()->all());
+}
+
+/**
+ * An active user with only these permissions (created when missing): no role, as every user
+ * but a SuperAdmin since 2026-12-01.
+ *
+ * @param  list<string>  $permissions
+ * @param  array<string, mixed>  $attributes
+ */
+function userWithPermissions(array $permissions, array $attributes = []): User
+{
+    $user = User::factory()->create(['active' => true, ...$attributes]);
+    $user->givePermissionTo(collect($permissions)->map(fn (string $name) => Permission::findOrCreate($name, 'admin')));
+
+    return $user->refresh();
 }

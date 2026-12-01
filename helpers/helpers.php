@@ -26,17 +26,6 @@ if (! function_exists('getDomainName')) {
     }
 }
 
-/*****Auth guard helpers *****/
-
-if (! function_exists('isAdmin')) {
-    function isAdmin()
-    {
-        return auth()->check() && auth()->user()->hasAnyRole('SuperAdmin', 'Admin') ? true : false;
-    }
-}
-
-/******************* */
-
 if (! function_exists('getUuid')) {
     function getUuid()
     {

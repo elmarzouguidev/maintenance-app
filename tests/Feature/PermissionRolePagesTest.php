@@ -2,12 +2,13 @@
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 /*
- * K1: the roles and permissions pages (theme/pages/PermissionRole) run on the UI kit layout
- * (first on Tailwind in B3).
+ * The permissions pages (theme/pages/PermissionRole) on the UI kit layout. The roles pages were
+ * removed on 2026-12-01 (permissions only; SuperAdmin is the one role left).
  */
 
 uses(RefreshDatabase::class);
@@ -19,21 +20,6 @@ beforeEach(function () {
     $user->assignRole(Role::create(['name' => 'SuperAdmin', 'guard_name' => $user->guard_name]));
 
     $this->actingAs($user);
-});
-
-it('renders the roles page on the kit layout', function () {
-    Role::findOrCreate('Reception', 'admin');
-
-    $this->get(route('admin:permissions-roles.index'))
-        ->assertOk()
-        ->assertSee('<title>Rôles - CASAMAINTENANCE</title>', false)
-        ->assertSee('http://vite.test/resources/css/ui-kit.css', false)
-        ->assertDontSee('http://vite.test/resources/css/app.css', false)
-        ->assertDontSee('legacy', false)
-        ->assertSee('<h1 class="admin-page-title">Rôles</h1>', false)
-        ->assertSee('Reception')
-        ->assertSee('Ajouter un rôle')
-        ->assertSee('action="'.route('admin:permissions-roles.add').'"', false);
 });
 
 it('renders the permissions page on the kit layout', function () {
@@ -49,38 +35,31 @@ it('renders the permissions page on the kit layout', function () {
         ->assertSee('action="'.route('admin:permissions-roles.add.permissions').'"', false);
 });
 
-it('adds a role and shows the success message', function () {
-    $this->followingRedirects()
-        ->from(route('admin:permissions-roles.index'))
-        ->post(route('admin:permissions-roles.add'), ['name' => 'Comptable'])
-        ->assertOk()
-        ->assertSee('Le role  a éte ajouter  avec success')
-        ->assertSee('Comptable');
-
-    expect(Role::where('name', 'Comptable')->where('guard_name', 'admin')->exists())->toBeTrue();
-});
-
-it('shows the validation error next to the role name', function () {
-    $roles = Role::count();
+it('shows the validation error next to the permission name', function () {
+    $permissions = Permission::count();
 
     $this->followingRedirects()
-        ->from(route('admin:permissions-roles.index'))
-        ->post(route('admin:permissions-roles.add'), ['name' => ''])
+        ->from(route('admin:permissions-roles.permissions'))
+        ->post(route('admin:permissions-roles.add.permissions'), ['name' => ''])
         ->assertOk()
         ->assertSee('aria-invalid="true"', false);
 
-    expect(Role::count())->toBe($roles);
+    expect(Permission::count())->toBe($permissions);
 });
 
-it('paginates the roles ten per page with the kit pager', function () {
+it('paginates the permissions ten per page with the kit pager', function () {
     foreach (range(1, 11) as $number) {
-        Role::create(['name' => "Role {$number}", 'guard_name' => 'admin']);
+        Permission::findOrCreate("module{$number}.browse", 'admin');
     }
 
-    $this->get(route('admin:permissions-roles.index'))
+    $this->get(route('admin:permissions-roles.permissions'))
         ->assertOk()
         ->assertSee('aria-current="page"', false)
-        ->assertSee(route('admin:permissions-roles.index').'?page=2', false);
+        ->assertSee(route('admin:permissions-roles.permissions').'?page=2', false);
+});
+
+it('has no roles page any more', function () {
+    expect(Route::has('admin:permissions-roles.index'))->toBeFalse();
 });
 
 it('shows the empty state when there is no permission', function () {

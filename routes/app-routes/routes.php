@@ -21,18 +21,18 @@ Route::post('/admin/tickets-livrable', [DashboardController::class, 'confirmLivr
 Route::post('/admin/tickets-livrable-admin', [DashboardController::class, 'confirmLivrableAdmin'])->can('ticket.delivery.admin_confirm')->name('tickets.livrablePostAdmin');
 Route::get('/admin/tickets-invoiceable', [DashboardController::class, 'invoiceable2'])->name('tickets.invoiceable');
 
-Route::group(['prefix' => 'auth', 'middleware' => ['role:SuperAdmin']], function () {
+Route::group(['prefix' => 'auth'], function () {
     Route::group(['prefix' => 'admins'], function () {
-        Route::get('/', [AdminController::class, 'index'])->name('admins');
-        Route::get('/create', [AdminController::class, 'create'])->name('admins.create');
-        Route::post('/create', [AdminController::class, 'store'])->name('admins.createPost');
-        Route::delete('/delete', [AdminController::class, 'delete'])->name('admins.delete');
+        Route::get('/', [AdminController::class, 'index'])->can('admin.browse')->name('admins');
+        Route::get('/create', [AdminController::class, 'create'])->can('admin.create')->name('admins.create');
+        Route::post('/create', [AdminController::class, 'store'])->can('admin.create')->name('admins.createPost');
+        Route::delete('/delete', [AdminController::class, 'delete'])->middleware('role:SuperAdmin')->name('admins.delete');
 
-        Route::get('/edit/{admin}', [AdminController::class, 'edit'])->name('admins.edit');
-        Route::post('/edit/{admin}', [AdminController::class, 'update'])->name('admins.update');
+        Route::get('/edit/{admin}', [AdminController::class, 'edit'])->can('admin.edit')->name('admins.edit');
+        Route::post('/edit/{admin}', [AdminController::class, 'update'])->can('admin.edit')->name('admins.update');
 
-        // Route::get('/edit/permissions/{admin}', [AdminController::class, 'edit'])->name('admins.edit');
-        Route::put('/edit/permissions/{admin}', [AdminController::class, 'syncPermission'])->name('admins.syncPermissions');
+        Route::get('/edit/permissions/{admin}', [AdminController::class, 'permissions'])->can('admin.permissions.manage')->name('admins.permissions');
+        Route::put('/edit/permissions/{admin}', [AdminController::class, 'syncPermission'])->can('admin.permissions.manage')->name('admins.syncPermissions');
     });
 });
 
@@ -130,10 +130,6 @@ Route::group(['prefix' => 'clients'], function () {
 });
 
 Route::group(['prefix' => 'permissions-and-roles', 'middleware' => ['can:roles_permissions.browse']], function () {
-    Route::get('/roles', [PermissionRoleController::class, 'index'])->name('permissions-roles.index');
-    Route::post('/roles', [PermissionRoleController::class, 'createRole'])->can('roles_permissions.roles.create')->name('permissions-roles.add');
-    Route::delete('/roles', [PermissionRoleController::class, 'deleteRole'])->can('roles_permissions.roles.delete')->name('permissions-roles.delete');
-
     Route::get('/permissions', [PermissionRoleController::class, 'indexPermission'])->name('permissions-roles.permissions');
     Route::post('/permissions', [PermissionRoleController::class, 'createPermission'])->can('roles_permissions.permissions.create')->name('permissions-roles.add.permissions');
     Route::delete('/permissions', [PermissionRoleController::class, 'deletePermission'])->can('roles_permissions.permissions.delete')->name('permissions-roles.delete.permissions');
@@ -151,7 +147,7 @@ Route::group(['prefix' => 'profile'], function () {
     Route::get('/settings', [ProfilController::class, 'settings'])->name('profile.settings');
     Route::post('/settings', [ProfilController::class, 'update'])->name('profile.settings.update');
 
-    Route::post('/settings/company', [ProfilController::class, 'updateCompany'])->name('profile.settings.update.company');
+    Route::post('/settings/company', [ProfilController::class, 'updateCompany'])->can('companies.edit')->name('profile.settings.update.company');
 });
 
 Route::group(['prefix' => 'warranties'], function () {
