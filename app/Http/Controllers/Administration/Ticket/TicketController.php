@@ -63,19 +63,6 @@ class TicketController extends Controller
         return view('theme.pages.Ticket.index', compact('tickets', 'clients', 'title'));
     }
 
-    public function old()
-    {
-        /*$tickets = Ticket::oldTickets()
-            ->paginate(20)
-            ->appends(request()->query());*/
-        $tickets = Ticket::oldTickets()->get();
-
-        $clients = app(ClientInterface::class)->select(['id', 'entreprise', 'uuid'])->get();
-        $title = 'Tous les Tickets';
-
-        return view('theme.pages.Ticket.index', compact('tickets', 'clients', 'title'));
-    }
-
     public function oldTow()
     {
         if (request()->has('appFilter') && request()->filled('appFilter')) {

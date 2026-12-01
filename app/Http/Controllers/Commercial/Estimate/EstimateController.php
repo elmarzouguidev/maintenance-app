@@ -75,16 +75,6 @@ class EstimateController extends Controller
         return view('theme.pages.Commercial.Estimate.index', compact('estimates', 'companies', 'clients'));
     }
 
-    public function index()
-    {
-        $estimates = Estimate::with(['company:id,name,logo', 'client:id,entreprise,email', 'client.emails'])
-            ->withCount('invoice')
-            // ->paginate(20);
-            ->get();
-
-        return view('theme.pages.Commercial.Estimate.index', compact('estimates'));
-    }
-
     public function create()
     {
         $this->authorize('create', Estimate::class);

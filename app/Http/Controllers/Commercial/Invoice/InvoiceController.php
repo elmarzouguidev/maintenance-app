@@ -76,13 +76,6 @@ class InvoiceController extends Controller
         return view('theme.pages.Commercial.Invoice.index', compact('invoices', 'companies', 'clients'));
     }
 
-    public function index()
-    {
-        $invoices = Invoice::with(['company', 'client'])->latest()->paginate(5);
-
-        return view('theme.pages.Commercial.Invoice.index', compact('invoices'));
-    }
-
     public function create()
     {
         $this->authorize('create', Invoice::class);

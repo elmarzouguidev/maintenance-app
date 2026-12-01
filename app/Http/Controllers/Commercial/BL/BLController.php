@@ -59,13 +59,6 @@ class BLController extends Controller
         return view('theme.pages.Commercial.BL.index', compact('commandes', 'companies', 'clients'));
     }
 
-    public function index()
-    {
-        $commandes = BLivraison::with(['provider', 'provider.emails', 'company'])->get();
-
-        return view('theme.pages.Commercial.BL.index', compact('commandes'));
-    }
-
     public function create()
     {
         $this->authorize('create', BLivraison::class);

@@ -31,7 +31,5 @@ class DatabaseSeeder extends Seeder
         $this->call(TicketSeeder::class);
 
         // \App\Models\Ticket::factory(25)->create();
-
-        // $this->call(MailTemplateSeeder::class);
     }
 }

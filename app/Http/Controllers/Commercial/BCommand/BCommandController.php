@@ -60,13 +60,6 @@ class BCommandController extends Controller
         return view('theme.pages.Commercial.BC.index', compact('commandes', 'companies', 'providers'));
     }
 
-    public function index()
-    {
-        $commandes = BCommand::with(['provider', 'provider.emails', 'company'])->get();
-
-        return view('theme.pages.Commercial.BC.index', compact('commandes'));
-    }
-
     public function create()
     {
         $this->authorize('create', BCommand::class);
