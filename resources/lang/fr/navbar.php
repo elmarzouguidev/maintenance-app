@@ -32,9 +32,6 @@ return [
     'receptions' => 'Agent de réception',
     /************************ */
     'advanced' => 'Avancée',
-    'roles_permissions' => 'Gestion des permissions',
-    'roles' => 'Roles',
-    'permissions' => 'Permissions',
     /************************ */
     'files' => 'Gestion des fichiers',
 ];

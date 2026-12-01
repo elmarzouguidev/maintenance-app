@@ -94,7 +94,6 @@ it('shows every entry once to a SuperAdmin', function () {
         'Tickets', 'Livraison', 'Diagnostiques',
         'Liste', 'Édition',
         'Sociétés', 'Utilisateurs',
-        'Permissions',
     ]);
 });
 

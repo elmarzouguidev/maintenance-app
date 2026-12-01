@@ -7,7 +7,6 @@ use App\Http\Controllers\Administration\Client\ImportClientController;
 use App\Http\Controllers\Administration\Diagnostique\DiagnostiqueController;
 use App\Http\Controllers\Administration\Import\CSVImportController;
 use App\Http\Controllers\Administration\PDF\GenerateReportController;
-use App\Http\Controllers\Administration\PermissionRole\PermissionRoleController;
 use App\Http\Controllers\Administration\Profil\ProfilController;
 use App\Http\Controllers\Administration\Reparation\ReparationController;
 use App\Http\Controllers\Administration\Ticket\TicketController;
@@ -127,12 +126,6 @@ Route::group(['prefix' => 'clients'], function () {
     });
 
     Route::post('/import', [ImportClientController::class, 'import'])->name('clients.import');
-});
-
-Route::group(['prefix' => 'permissions-and-roles', 'middleware' => ['can:roles_permissions.browse']], function () {
-    Route::get('/permissions', [PermissionRoleController::class, 'indexPermission'])->name('permissions-roles.permissions');
-    Route::post('/permissions', [PermissionRoleController::class, 'createPermission'])->can('roles_permissions.permissions.create')->name('permissions-roles.add.permissions');
-    Route::delete('/permissions', [PermissionRoleController::class, 'deletePermission'])->can('roles_permissions.permissions.delete')->name('permissions-roles.delete.permissions');
 });
 
 Route::group(['prefix' => 'files-importers', 'middleware' => 'can:imports.csv.browse'], function () {

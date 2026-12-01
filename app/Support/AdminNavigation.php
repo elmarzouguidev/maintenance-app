@@ -98,9 +98,6 @@ class AdminNavigation
                 $user->can('companies.browse') ? $this->item('companies', route('commercial:companies.index'), __('navbar.companies'), 'building') : null,
                 $user->can('admin.browse') ? $this->item('users', route('admin:admins'), 'Utilisateurs', 'users') : null,
             ]],
-            ['label' => __('navbar.roles_permissions'), 'items' => [
-                $user->can('roles_permissions.browse') ? $this->item('permissions', route('admin:permissions-roles.permissions'), __('navbar.permissions'), 'shield') : null,
-            ]],
         ];
 
         $seenHrefs = [];

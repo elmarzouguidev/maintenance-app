@@ -35,7 +35,6 @@ class PermissionGroups
         'dashboard' => 'Tableau de bord',
         'companies' => 'Sociétés',
         'admin' => 'Utilisateurs',
-        'roles_permissions' => 'Permissions',
         'backup' => 'Sauvegardes',
         'imports' => 'Imports',
         'account' => 'Compte',
