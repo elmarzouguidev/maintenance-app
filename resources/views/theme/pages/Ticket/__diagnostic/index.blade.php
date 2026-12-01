@@ -40,74 +40,76 @@
         <x-messages.errors />
 
         <x-admin.detail-page>
-            <x-admin.detail-section :title="$ticket->article">
-                <div class="text-body text-fg">{!! sanitize_html($ticket->description) !!}</div>
-                @if ($photos->isNotEmpty())
-                    <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Photos">
-                        @foreach ($photos as $photo)
-                            <li>
-                                <a href="{{ $photo->getFullUrl() }}" target="_blank" rel="noopener" class="block overflow-hidden rounded-control border border-line hover:border-line-strong">
-                                    <img src="{{ $photo->getFullUrl() }}" alt="Photo {{ $loop->iteration }} : {{ $ticket->article }}" class="aspect-square w-full object-cover" loading="lazy">
-                                </a>
-                            </li>
-                        @endforeach
-                    </ul>
-                @endif
-            </x-admin.detail-section>
-
-            @if ($user->can('diagnostic.confirm'))
-                <x-admin.detail-section title="Devis et réponse du client">
-                    <div class="flex flex-wrap gap-3">
-                        @if ($ticket->estimate_count == 1)
-                            <x-admin.button href="{{ route('public.show.estimate', [$ticket->estimate->uuid, 'has_header' => true]) }}" target="_blank" rel="noopener" variant="secondary" icon="document">Voir le devis {{ $ticket->estimate->full_number }}</x-admin.button>
-                        @else
-                            <x-admin.button href="{{ route('commercial:estimates.create.ticket', $ticket->uuid) }}" icon="plus">Créer un devis</x-admin.button>
-                        @endif
-                    </div>
-
-                    <form method="POST" action="{{ route('admin:tickets.diagnose.send-confirm', $ticket->uuid) }}" class="space-y-4 border-t border-line pt-5">
-                        @csrf
-                        <x-admin.segmented-radio name="response" label="Réponse au devis" :value="$answer"
-                            :options="[Response::DEVIS_ACCEPTE => 'Accepté : réparer', Response::DEVIS_NON_ACCEPTE => 'Refusé : rendre l’appareil']" required />
-                        <x-admin.button type="submit" variant="secondary">Enregistrer la réponse</x-admin.button>
-                    </form>
-
-                    <div class="space-y-1 border-t border-line pt-5">
-                        <h3 class="admin-form-label">Rapport de diagnostic</h3>
-                        @if (optional($report)->content)
-                            <div class="text-body text-fg">{!! sanitize_html($report->content) !!}</div>
-                        @else
-                            <p class="text-small text-fg-muted">Pas encore de rapport.</p>
-                        @endif
-                    </div>
-                </x-admin.detail-section>
-            @endif
-
-            @if ($canWriteReport)
-                <x-admin.detail-section title="Rapport de diagnostic">
-                    @if ($reportClosed)
-                        <x-admin.alert type="info" message="Le rapport a été envoyé : il ne peut plus être modifié." />
-                        <dl>
-                            <x-admin.detail-item label="État">{{ __('etat.etats.'.$ticket->etat) }}</x-admin.detail-item>
-                        </dl>
-                        <div class="text-body text-fg">{!! sanitize_html(optional($report)->content) !!}</div>
-                    @else
-                        <form method="POST" action="{{ $ticket->diagnose_url }}" class="space-y-5">
-                            @csrf
-                            <input type="hidden" name="ticket" value="{{ $ticket->uuid }}">
-                            <input type="hidden" name="type" value="diagnostique">
-                            <x-admin.segmented-radio name="etat" label="État de l’appareil" :options="$etatOptions"
-                                :value="(int) $ticket->etat === Etat::NON_DIAGNOSTIQUER ? null : $ticket->etat" required />
-                            <x-forms.rich-text name="content" label="Rapport" :value="(string) optional($report)->content" required />
-                            <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                                <x-admin.button type="submit" name="sendreport" value="no" variant="secondary">Enregistrer le rapport</x-admin.button>
-                                <x-admin.button type="submit" name="sendreport" value="yessendit" icon="check"
-                                    onclick="return confirm('Envoyer le rapport ? Il ne pourra plus être modifié.')">Enregistrer et envoyer</x-admin.button>
-                            </div>
-                        </form>
+            <div class="admin-card p-5 sm:p-6">
+                <x-admin.detail-section :title="$ticket->article">
+                    <div class="text-body text-fg">{!! sanitize_html($ticket->description) !!}</div>
+                    @if ($photos->isNotEmpty())
+                        <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Photos">
+                            @foreach ($photos as $photo)
+                                <li>
+                                    <a href="{{ $photo->getFullUrl() }}" target="_blank" rel="noopener" class="block overflow-hidden rounded-control border border-line hover:border-line-strong">
+                                        <img src="{{ $photo->getFullUrl() }}" alt="Photo {{ $loop->iteration }} : {{ $ticket->article }}" class="aspect-square w-full object-cover" loading="lazy">
+                                    </a>
+                                </li>
+                            @endforeach
+                        </ul>
                     @endif
                 </x-admin.detail-section>
-            @endif
+
+                @if ($user->can('diagnostic.confirm'))
+                    <x-admin.detail-section title="Devis et réponse du client">
+                        <div class="flex flex-wrap gap-3">
+                            @if ($ticket->estimate_count == 1)
+                                <x-admin.button href="{{ route('public.show.estimate', [$ticket->estimate->uuid, 'has_header' => true]) }}" target="_blank" rel="noopener" variant="secondary" icon="document">Voir le devis {{ $ticket->estimate->full_number }}</x-admin.button>
+                            @else
+                                <x-admin.button href="{{ route('commercial:estimates.create.ticket', $ticket->uuid) }}" icon="plus">Créer un devis</x-admin.button>
+                            @endif
+                        </div>
+
+                        <form method="POST" action="{{ route('admin:tickets.diagnose.send-confirm', $ticket->uuid) }}" class="space-y-4 border-t border-line pt-5">
+                            @csrf
+                            <x-admin.segmented-radio name="response" label="Réponse au devis" :value="$answer"
+                                :options="[Response::DEVIS_ACCEPTE => 'Accepté : réparer', Response::DEVIS_NON_ACCEPTE => 'Refusé : rendre l’appareil']" required />
+                            <x-admin.button type="submit" variant="secondary">Enregistrer la réponse</x-admin.button>
+                        </form>
+
+                        <div class="space-y-1 border-t border-line pt-5">
+                            <h3 class="admin-form-label">Rapport de diagnostic</h3>
+                            @if (optional($report)->content)
+                                <div class="text-body text-fg">{!! sanitize_html($report->content) !!}</div>
+                            @else
+                                <p class="text-small text-fg-muted">Pas encore de rapport.</p>
+                            @endif
+                        </div>
+                    </x-admin.detail-section>
+                @endif
+
+                @if ($canWriteReport)
+                    <x-admin.detail-section title="Rapport de diagnostic">
+                        @if ($reportClosed)
+                            <x-admin.alert type="info" message="Le rapport a été envoyé : il ne peut plus être modifié." />
+                            <dl>
+                                <x-admin.detail-item label="État">{{ __('etat.etats.'.$ticket->etat) }}</x-admin.detail-item>
+                            </dl>
+                            <div class="text-body text-fg">{!! sanitize_html(optional($report)->content) !!}</div>
+                        @else
+                            <form method="POST" action="{{ $ticket->diagnose_url }}" class="space-y-5">
+                                @csrf
+                                <input type="hidden" name="ticket" value="{{ $ticket->uuid }}">
+                                <input type="hidden" name="type" value="diagnostique">
+                                <x-admin.segmented-radio name="etat" label="État de l’appareil" :options="$etatOptions"
+                                    :value="(int) $ticket->etat === Etat::NON_DIAGNOSTIQUER ? null : $ticket->etat" required />
+                                <x-forms.rich-text name="content" label="Rapport" :value="(string) optional($report)->content" required />
+                                <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                                    <x-admin.button type="submit" name="sendreport" value="no" variant="secondary">Enregistrer le rapport</x-admin.button>
+                                    <x-admin.button type="submit" name="sendreport" value="yessendit" icon="check"
+                                        onclick="return confirm('Envoyer le rapport ? Il ne pourra plus être modifié.')">Enregistrer et envoyer</x-admin.button>
+                                </div>
+                            </form>
+                        @endif
+                    </x-admin.detail-section>
+                @endif
+            </div>
 
             <x-slot:aside>
                 <section aria-labelledby="ticket-details-title" class="admin-card">

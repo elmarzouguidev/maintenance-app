@@ -33,50 +33,54 @@
         </x-admin.page-header>
 
         <x-admin.detail-page>
-            <x-admin.detail-section :title="$ticket->article">
-                @if ($photos->isNotEmpty())
-                    <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Photos">
-                        @foreach ($photos as $photo)
-                            <li>
-                                <a href="{{ $photo->getFullUrl() }}" target="_blank" rel="noopener" class="block overflow-hidden rounded-control border border-line hover:border-line-strong">
-                                    <img src="{{ $photo->getFullUrl() }}" alt="Photo {{ $loop->iteration }} : {{ $ticket->article }}" class="aspect-square w-full object-cover" loading="lazy">
-                                </a>
-                            </li>
-                        @endforeach
-                    </ul>
-                @endif
-                <div class="space-y-1">
-                    <h3 class="admin-form-label">Description</h3>
-                    <div class="text-body text-fg">{!! sanitize_html($ticket->description) !!}</div>
-                </div>
-            </x-admin.detail-section>
+            <div class="admin-card p-5 sm:p-6">
+                <x-admin.detail-section :title="$ticket->article">
+                    @if ($photos->isNotEmpty())
+                        <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Photos">
+                            @foreach ($photos as $photo)
+                                <li>
+                                    <a href="{{ $photo->getFullUrl() }}" target="_blank" rel="noopener" class="block overflow-hidden rounded-control border border-line hover:border-line-strong">
+                                        <img src="{{ $photo->getFullUrl() }}" alt="Photo {{ $loop->iteration }} : {{ $ticket->article }}" class="aspect-square w-full object-cover" loading="lazy">
+                                    </a>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+                    <div class="space-y-1">
+                        <h3 class="admin-form-label">Description</h3>
+                        <div class="text-body text-fg">{!! sanitize_html($ticket->description) !!}</div>
+                    </div>
+                </x-admin.detail-section>
 
-            <x-admin.detail-section title="Informations">
-                <dl class="grid gap-4 sm:grid-cols-2">
-                    <x-admin.detail-item label="Numéro"><span class="tabular-nums">{{ $ticket->code }}</span></x-admin.detail-item>
-                    <x-admin.detail-item label="Client">{{ optional($ticket->client)->entreprise }}</x-admin.detail-item>
-                    <x-admin.detail-item label="Technicien">{{ optional($ticket->technicien)->full_name ?: 'Non assigné' }}</x-admin.detail-item>
-                    <x-admin.detail-item label="Entrée"><x-admin.date :value="$ticket->created_at" /></x-admin.detail-item>
-                    @if ($ticket->started_at)
-                        <x-admin.detail-item label="Début de réparation"><x-admin.date :value="$ticket->started_at" /></x-admin.detail-item>
-                    @endif
-                    @if ($ticket->finished_at)
-                        <x-admin.detail-item label="Fin de réparation"><x-admin.date :value="$ticket->finished_at" /></x-admin.detail-item>
-                    @endif
-                    @if ($ticket->delivery_count)
-                        <x-admin.detail-item label="Sortie"><x-admin.date :value="optional($ticket->delivery)->date_end" /></x-admin.detail-item>
-                        <x-admin.detail-item label="Sortie par">
-                            {{ optional($ticket->delivery->reception)->full_name }}
-                            @if (optional($ticket->delivery)->notes)
-                                <span class="block text-small text-fg-muted">{{ $ticket->delivery->notes }}</span>
-                            @endif
-                        </x-admin.detail-item>
-                    @endif
-                </dl>
-            </x-admin.detail-section>
+                <x-admin.detail-section title="Informations">
+                    <dl class="grid gap-4 sm:grid-cols-2">
+                        <x-admin.detail-item label="Numéro"><span class="tabular-nums">{{ $ticket->code }}</span></x-admin.detail-item>
+                        <x-admin.detail-item label="Client">{{ optional($ticket->client)->entreprise }}</x-admin.detail-item>
+                        <x-admin.detail-item label="Technicien">{{ optional($ticket->technicien)->full_name ?: 'Non assigné' }}</x-admin.detail-item>
+                        <x-admin.detail-item label="Entrée"><x-admin.date :value="$ticket->created_at" /></x-admin.detail-item>
+                        @if ($ticket->started_at)
+                            <x-admin.detail-item label="Début de réparation"><x-admin.date :value="$ticket->started_at" /></x-admin.detail-item>
+                        @endif
+                        @if ($ticket->finished_at)
+                            <x-admin.detail-item label="Fin de réparation"><x-admin.date :value="$ticket->finished_at" /></x-admin.detail-item>
+                        @endif
+                        @if ($ticket->delivery_count)
+                            <x-admin.detail-item label="Sortie"><x-admin.date :value="optional($ticket->delivery)->date_end" /></x-admin.detail-item>
+                            <x-admin.detail-item label="Sortie par">
+                                {{ optional($ticket->delivery->reception)->full_name }}
+                                @if (optional($ticket->delivery)->notes)
+                                    <span class="block text-small text-fg-muted">{{ $ticket->delivery->notes }}</span>
+                                @endif
+                            </x-admin.detail-item>
+                        @endif
+                    </dl>
+                </x-admin.detail-section>
 
-            @if ($seesReports)
-                <x-slot:aside>
+                @if ($seesReports)
+    
+            </div>
+
+            <x-slot:aside>
                     <section aria-labelledby="ticket-documents-title" class="admin-card">
                         <div class="admin-card-header">
                             <h2 id="ticket-documents-title" class="admin-section-title">Documents</h2>

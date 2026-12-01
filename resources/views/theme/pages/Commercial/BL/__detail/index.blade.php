@@ -20,41 +20,43 @@
         </x-admin.page-header>
 
         <x-admin.detail-page>
-            <x-admin.detail-section title="Bon de livraison">
-                <dl class="grid gap-4 sm:grid-cols-2">
-                    <x-admin.detail-item label="Client">
-                        @if ($command->client)
-                            <a href="{{ $command->client->url }}" class="font-medium hover:underline">{{ $command->client->entreprise }}</a>
-                            <span class="block text-small text-fg-muted">{{ $command->client->addresse }}</span>
-                            <span class="block text-small text-fg-muted tabular-nums">ICE {{ $command->client->ice }}</span>
-                        @endif
-                    </x-admin.detail-item>
-                    <x-admin.detail-item label="Société">
-                        {{ optional($command->company)->name }}
-                        <span class="block text-small text-fg-muted">{{ optional($command->company)->addresse }}</span>
-                        <span class="block text-small text-fg-muted tabular-nums">ICE {{ optional($command->company)->ice }}</span>
-                    </x-admin.detail-item>
-                    <x-admin.detail-item label="Date du BL"><x-admin.date :value="$command->date_bl" /></x-admin.detail-item>
-                    <x-admin.detail-item label="Numéro de BC"><span class="tabular-nums">{{ $command->bc_number }}</span></x-admin.detail-item>
-                </dl>
-            </x-admin.detail-section>
+            <div class="admin-card p-5 sm:p-6">
+                <x-admin.detail-section title="Bon de livraison">
+                    <dl class="grid gap-4 sm:grid-cols-2">
+                        <x-admin.detail-item label="Client">
+                            @if ($command->client)
+                                <a href="{{ $command->client->url }}" class="font-medium hover:underline">{{ $command->client->entreprise }}</a>
+                                <span class="block text-small text-fg-muted">{{ $command->client->addresse }}</span>
+                                <span class="block text-small text-fg-muted tabular-nums">ICE {{ $command->client->ice }}</span>
+                            @endif
+                        </x-admin.detail-item>
+                        <x-admin.detail-item label="Société">
+                            {{ optional($command->company)->name }}
+                            <span class="block text-small text-fg-muted">{{ optional($command->company)->addresse }}</span>
+                            <span class="block text-small text-fg-muted tabular-nums">ICE {{ optional($command->company)->ice }}</span>
+                        </x-admin.detail-item>
+                        <x-admin.detail-item label="Date du BL"><x-admin.date :value="$command->date_bl" /></x-admin.detail-item>
+                        <x-admin.detail-item label="Numéro de BC"><span class="tabular-nums">{{ $command->bc_number }}</span></x-admin.detail-item>
+                    </dl>
+                </x-admin.detail-section>
 
-            <x-admin.detail-section title="Articles">
-                @if ($command->articles->isEmpty())
-                    <p class="text-small text-fg-muted">Aucun article.</p>
-                @else
-                    <x-admin.table :headers="['Article', 'Qté', 'Prix unitaire HT', 'Montant HT']">
-                        @foreach ($command->articles as $article)
-                            <tr>
-                                <td class="whitespace-normal">{{ str_replace('<br />', '', $article->designation) }}</td>
-                                <td class="tabular-nums">{{ $article->quantity }}</td>
-                                <td><x-admin.amount :value="$article->prix_unitaire" /></td>
-                                <td><x-admin.amount :value="$article->montant_ht" /></td>
-                            </tr>
-                        @endforeach
-                    </x-admin.table>
-                @endif
-            </x-admin.detail-section>
+                <x-admin.detail-section title="Articles">
+                    @if ($command->articles->isEmpty())
+                        <p class="text-small text-fg-muted">Aucun article.</p>
+                    @else
+                        <x-admin.table :headers="['Article', 'Qté', 'Prix unitaire HT', 'Montant HT']">
+                            @foreach ($command->articles as $article)
+                                <tr>
+                                    <td class="whitespace-normal">{{ str_replace('<br />', '', $article->designation) }}</td>
+                                    <td class="tabular-nums">{{ $article->quantity }}</td>
+                                    <td><x-admin.amount :value="$article->prix_unitaire" /></td>
+                                    <td><x-admin.amount :value="$article->montant_ht" /></td>
+                                </tr>
+                            @endforeach
+                        </x-admin.table>
+                    @endif
+                </x-admin.detail-section>
+            </div>
 
             <x-slot:aside>
                 <x-admin.stats-card title="Total HT" :value="\App\Support\UiKit\Format::money($command->price_ht)" icon="banknotes" variant="neutral" />
