@@ -4,9 +4,25 @@ namespace App\Models\Scopes;
 
 use App\Constants\Etat;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 
 trait TicketScopes
 {
+    /**
+     * The tickets whose number, return number, device, device reference or client name contains
+     * $search (no constraint for an empty search).
+     */
+    public function scopeSearch(Builder $query, string $search): void
+    {
+        $query->when($search !== '', fn (Builder $query) => $query->where(function (Builder $query) use ($search): void {
+            foreach (['code', 'code_retour', 'article', 'article_reference'] as $column) {
+                $query->orWhere($column, 'like', '%'.$search.'%');
+            }
+
+            $query->orWhereHas('client', fn (Builder $query) => $query->where('entreprise', 'like', '%'.$search.'%'));
+        }));
+    }
+
     public function scopeFiltersStatus($query, $status)
     {
         return $query
@@ -38,31 +54,33 @@ trait TicketScopes
             try {
                 $start = Carbon::createFromFormat('d-m-Y', $startDate)->startOfDay();
                 $end = Carbon::createFromFormat('d-m-Y', $endDate)->endOfDay();
-                
+
                 return $query->whereBetween('created_at', [$start, $end]);
             } catch (\Exception $e) {
                 return $query;
             }
         }
-        
+
         if ($startDate) {
             try {
                 $start = Carbon::createFromFormat('d-m-Y', $startDate)->startOfDay();
+
                 return $query->where('created_at', '>=', $start);
             } catch (\Exception $e) {
                 return $query;
             }
         }
-        
+
         if ($endDate) {
             try {
                 $end = Carbon::createFromFormat('d-m-Y', $endDate)->endOfDay();
+
                 return $query->where('created_at', '<=', $end);
             } catch (\Exception $e) {
                 return $query;
             }
         }
-        
+
         return $query;
     }
 
@@ -71,11 +89,13 @@ trait TicketScopes
         if ($startDate) {
             try {
                 $start = Carbon::createFromFormat('d-m-Y', $startDate)->startOfDay();
+
                 return $query->where('created_at', '>=', $start);
             } catch (\Exception $e) {
                 return $query;
             }
         }
+
         return $query;
     }
 
@@ -84,11 +104,13 @@ trait TicketScopes
         if ($endDate) {
             try {
                 $end = Carbon::createFromFormat('d-m-Y', $endDate)->endOfDay();
+
                 return $query->where('created_at', '<=', $end);
             } catch (\Exception $e) {
                 return $query;
             }
         }
+
         return $query;
     }
 
@@ -130,7 +152,7 @@ trait TicketScopes
                 ]
             );
         }
-        
+
         return $query;
     }
 }

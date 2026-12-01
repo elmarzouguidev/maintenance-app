@@ -4,6 +4,7 @@ use App\Constants\Etat;
 use App\Constants\Status;
 use App\Models\Client;
 use App\Models\User;
+use App\Support\DiagnosticBoard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
 
@@ -72,16 +73,58 @@ it('shows a technician the count of their own tickets at each step and opens the
         ->assertDontSee('>1045<', false);
 });
 
-it('lists a work step 30 tickets per page, the ticket waiting the longest first', function () {
-    foreach (range(1, 31) as $day) {
+it('lists a work step one page at a time, the ticket waiting the longest first', function () {
+    $perPage = DiagnosticBoard::TICKETS_PER_PAGE;
+    foreach (range(1, $perPage + 1) as $day) {
         insertTicket($this->client->id, (string) (2000 + $day), ['etat' => Etat::REPARABLE, 'status' => Status::A_REPARER, 'user_id' => $this->technician->id, 'created_at' => now()->subDays($day)]);
     }
 
     $this->actingAs($this->technician)
         ->get(route('admin:diagnostic.index', ['etape' => 'a-reparer']))
         ->assertOk()
-        ->assertViewHas('tickets', fn ($tickets): bool => $tickets->count() === 30 && $tickets->total() === 31 && $tickets->first()->code === '2031')
+        ->assertViewHas('tickets', fn ($tickets): bool => $tickets->count() === $perPage && $tickets->total() === $perPage + 1 && $tickets->first()->code === (string) (2001 + $perPage))
         ->assertSee('etape=a-reparer&amp;page=2', false);
+});
+
+it('searches a technician\'s tickets by number, device, reference or client in every step', function () {
+    $other = Client::factory()->create(['entreprise' => 'Benali Froid'])->refresh();
+    insertTicket($this->client->id, '1042', ['status' => Status::EN_COURS_DE_DIAGNOSTIC, 'user_id' => $this->technician->id]);
+    insertTicket($other->id, '1043', ['article' => 'Climatiseur mural', 'article_reference' => 'SN-77801', 'etat' => Etat::REPARABLE, 'status' => Status::A_REPARER, 'user_id' => $this->technician->id]);
+
+    $this->actingAs($this->technician)
+        ->get(route('admin:diagnostic.index', ['q' => 'benali']))
+        ->assertOk()
+        ->assertViewHas('step', fn (array $step): bool => $step['key'] === 'a-reparer')
+        ->assertViewHas('steps', fn (array $steps): bool => collect($steps)->sum('count') === 1)
+        ->assertSee('>1043<', false)
+        ->assertSee('q=benali&amp;etape=en-diagnostic', false);
+
+    foreach (['climatiseur', 'SN-778', '1043'] as $search) {
+        $this->actingAs($this->technician)
+            ->get(route('admin:diagnostic.index', ['q' => $search]))
+            ->assertSee('>1043<', false)
+            ->assertDontSee('>1042<', false);
+    }
+
+    $this->actingAs($this->technician)
+        ->get(route('admin:diagnostic.index', ['q' => 'introuvable', 'etape' => 'a-reparer']))
+        ->assertOk()
+        ->assertSee('Aucun résultat')
+        ->assertSee('Tout afficher');
+});
+
+it('combines the admin search with the filters', function () {
+    $admin = User::factory()->create();
+    $admin->assignRole(Role::findOrCreate('SuperAdmin', 'admin'));
+    insertTicket($this->client->id, '1042', ['etat' => Etat::REPARABLE, 'status' => Status::EN_ATTENTE_DE_DEVIS, 'user_id' => $this->technician->id]);
+    insertTicket($this->client->id, '1043', ['article' => 'Onduleur', 'etat' => Etat::REPARABLE, 'status' => Status::EN_ATTENTE_DE_DEVIS, 'user_id' => $this->technician->id]);
+
+    $this->actingAs($admin)
+        ->get(route('admin:diagnostic.index', ['q' => 'imprimante', 'appFilter' => ['GetEtat' => Etat::REPARABLE]]))
+        ->assertOk()
+        ->assertSee('>1042<', false)
+        ->assertDontSee('>1043<', false)
+        ->assertSee('value="imprimante"', false);
 });
 
 it('lists the repaired tickets newest first', function () {

@@ -18,7 +18,7 @@ use App\Constants\Status;
  */
 class DiagnosticBoard
 {
-    public const TICKETS_PER_PAGE = 30;
+    public const TICKETS_PER_PAGE = 20;
 
     /**
      * A technician's tickets (diagnostic.assigned.browse), or every assigned ticket for a

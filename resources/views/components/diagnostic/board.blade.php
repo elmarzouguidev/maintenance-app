@@ -2,8 +2,8 @@
     Diagnostic board: the steps of App\Support\DiagnosticBoard as kit filter cards (stats cards
     with href) grouped by phase, then the selected step's tickets, paginated on the server. Step
     links keep the filters and go back to page 1. $technician: "column" shows the technician,
-    "me" also writes "Moi" for the current user's tickets. $filtered: filters are applied (the
-    empty state then offers to clear them).
+    "me" also writes "Moi" for the current user's tickets. $filtered: a search or filters are
+    applied (the empty state then offers to show everything).
 --}}
 @props(['steps', 'step', 'tickets', 'technician' => null, 'filtered' => false])
 
@@ -40,8 +40,8 @@
         @if ($tickets->isEmpty())
             <div class="admin-card">
                 @if ($filtered)
-                    <x-admin.empty-state icon="filter" title="Aucun résultat" description="Aucun ticket de cette étape ne correspond à ces filtres.">
-                        <x-admin.button href="{{ route('admin:diagnostic.index', ['etape' => $step['key']]) }}" variant="secondary">Effacer les filtres</x-admin.button>
+                    <x-admin.empty-state icon="search" title="Aucun résultat" description="Aucun ticket de cette étape ne correspond à votre recherche.">
+                        <x-admin.button href="{{ route('admin:diagnostic.index', ['etape' => $step['key']]) }}" variant="secondary">Tout afficher</x-admin.button>
                     </x-admin.empty-state>
                 @else
                     <x-admin.empty-state icon="inbox" title="Aucun ticket" description="Rien à traiter à cette étape." />
