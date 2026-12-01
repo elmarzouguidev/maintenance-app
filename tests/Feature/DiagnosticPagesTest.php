@@ -1,11 +1,14 @@
 <?php
 
 use App\Constants\Etat;
+use App\Constants\Response;
 use App\Constants\Status;
 use App\Models\Client;
 use App\Models\User;
 use App\Support\DiagnosticBoard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 
 /*
@@ -135,6 +138,26 @@ it('lists the repaired tickets newest first', function () {
         ->get(route('admin:diagnostic.index', ['etape' => 'repares']))
         ->assertOk()
         ->assertSeeInOrder(['>1043<', '>1042<'], false);
+});
+
+it('records the client\'s answer on the estimates linked to the ticket', function () {
+    insertTicketStatuses();
+    $admin = User::factory()->create();
+    $admin->assignRole(Role::findOrCreate('SuperAdmin', 'admin'));
+    $ticket = insertTicket($this->client->id, '1042', ['etat' => Etat::REPARABLE, 'status' => Status::EN_ATTENTE_DE_BON_DE_COMMAND, 'user_id' => $this->technician->id]);
+    $companyId = DB::table('companies')->insertGetId(['uuid' => (string) Str::uuid(), 'name' => 'CASA MAINTENANCE', 'addresse' => 'Casablanca', 'ice' => '001234567890123']);
+    $estimateId = DB::table('estimates')->insertGetId([
+        'uuid' => (string) Str::uuid(), 'code' => '00042', 'full_number' => 'DEV-00042', 'company_id' => $companyId, 'client_id' => $this->client->id,
+        'status' => 0, 'estimate_date' => '2026-11-10', 'due_date' => '2026-12-10', 'payment_mode' => 'Virement',
+    ]);
+    DB::table('ticket_estimate')->insert(['estimate_id' => $estimateId, 'ticket_id' => $ticket->id]);
+
+    $this->actingAs($admin)
+        ->post(route('admin:tickets.diagnose.send-confirm', $ticket->uuid), ['response' => Response::DEVIS_ACCEPTE])
+        ->assertRedirect();
+
+    expect((int) DB::table('estimates')->where('id', $estimateId)->value('status'))->toBe(Response::DEVIS_ACCEPTE)
+        ->and((int) $ticket->fresh()->status)->toBe(Status::A_REPARER);
 });
 
 it('lets the technician write the repair report and close the repair', function () {

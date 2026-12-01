@@ -46,9 +46,9 @@ class InvoiceUpdateFormRequest extends FormRequest
             'client' => ['required', 'integer'],
             'company' => ['required', 'integer'],
 
-            'ticket' => ['nullable', 'integer'],
 
             'tickets' => ['nullable', 'array'],
+            'tickets.*' => ['integer', 'exists:tickets,id'],
 
             'bl_code' => ['nullable', 'string'],
             'bc_code' => ['nullable', 'string'],

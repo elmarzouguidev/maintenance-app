@@ -107,8 +107,37 @@ it('fixes the client and the ticket on the estimate-from-ticket form', function 
     $this->get(route('commercial:estimates.create.ticket', $ticketUuid))
         ->assertOk()
         ->assertSee('Devis du ticket TCK-9')
-        ->assertSee('name="ticket" value="'.$ticketId.'"', false)
+        ->assertSee('name="tickets[]" value="'.$ticketId.'"', false)
         ->assertSee('name="client" value="'.$this->client->id.'"', false);
+});
+
+it('links an estimate to its tickets through the pivot and moves them to waiting for the purchase order', function () {
+    insertTicketStatuses();
+    $first = insertTicket($this->client->id, 'TCK-1', ['etat' => Etat::REPARABLE, 'status' => Status::EN_ATTENTE_DE_DEVIS]);
+    $second = insertTicket($this->client->id, 'TCK-2', ['etat' => Etat::REPARABLE, 'status' => Status::EN_ATTENTE_DE_DEVIS]);
+
+    $this->post(route('commercial:estimates.store'), [
+        'company' => $this->companyId, 'client' => $this->client->id, 'tickets' => [$first->id, $second->id, $first->id],
+        'estimate_date' => '2026-11-25', 'due_date' => '2026-12-25', 'payment_mode' => 'Virement',
+        'articles' => [['designation' => 'Réparation', 'quantity' => 1, 'prix_unitaire' => 100, 'remise' => 0]],
+    ])->assertRedirect();
+
+    $estimate = Estimate::latest('id')->first();
+    expect($estimate->tickets()->pluck('tickets.id')->sort()->values()->all())->toBe([$first->id, $second->id])
+        ->and($first->fresh()->estimates()->pluck('estimates.id')->all())->toBe([$estimate->id]);
+
+    foreach ([$first, $second] as $ticket) {
+        expect((int) $ticket->fresh()->status)->toBe(Status::EN_ATTENTE_DE_BON_DE_COMMAND)
+            ->and($ticket->statuses()->wherePivot('status_id', Status::EN_ATTENTE_DE_BON_DE_COMMAND)->count())->toBe(1);
+    }
+});
+
+it('refuses a ticket id that does not exist', function () {
+    $this->post(route('commercial:estimates.store'), [
+        'company' => $this->companyId, 'client' => $this->client->id, 'tickets' => [999999],
+        'estimate_date' => '2026-11-25', 'due_date' => '2026-12-25', 'payment_mode' => 'Virement',
+        'articles' => [['designation' => 'Réparation', 'quantity' => 1, 'prix_unitaire' => 100, 'remise' => 0]],
+    ])->assertSessionHasErrors('tickets.0');
 });
 
 it('creates an estimate with its articles and totals', function () {

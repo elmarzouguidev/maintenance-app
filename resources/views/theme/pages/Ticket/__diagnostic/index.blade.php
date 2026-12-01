@@ -59,11 +59,11 @@
                 @if ($user->can('diagnostic.confirm'))
                     <x-admin.detail-section title="Devis et réponse du client">
                         <div class="flex flex-wrap gap-3">
-                            @if ($ticket->estimate_count == 1)
-                                <x-admin.button href="{{ route('public.show.estimate', [$ticket->estimate->uuid, 'has_header' => true]) }}" target="_blank" rel="noopener" variant="secondary" icon="document">Voir le devis {{ $ticket->estimate->full_number }}</x-admin.button>
-                            @else
+                            @forelse ($ticket->estimates as $estimate)
+                                <x-admin.button href="{{ route('public.show.estimate', [$estimate->uuid, 'has_header' => true]) }}" target="_blank" rel="noopener" variant="secondary" icon="document">Voir le devis {{ $estimate->full_number }}</x-admin.button>
+                            @empty
                                 <x-admin.button href="{{ route('commercial:estimates.create.ticket', $ticket->uuid) }}" icon="plus">Créer un devis</x-admin.button>
-                            @endif
+                            @endforelse
                         </div>
 
                         <form method="POST" action="{{ route('admin:tickets.diagnose.send-confirm', $ticket->uuid) }}" class="space-y-4 border-t border-line pt-5">

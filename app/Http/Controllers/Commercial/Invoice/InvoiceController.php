@@ -48,22 +48,20 @@ class InvoiceController extends Controller
                 )
                 ->latest()
                 ->where('company_id', 1)
-                ->with(['company:id,name', 'client:id,uuid,entreprise', 'bill:id,uuid,billable_id', 'ticket:id,code', 'tickets:id,code', 'avoir:id,invoice_id,uuid,code'])
+                ->with(['company:id,name', 'client:id,uuid,entreprise', 'bill:id,uuid,billable_id', 'tickets:id,code', 'avoir:id,invoice_id,uuid,code'])
                 ->withCount('avoir')
                 ->withCount('bill')
-                ->withCount('ticket')
                 ->withCount('tickets')
 
                 ->simplePaginate(30);
             // ->appends(request()->query());
             // ->get();
         } else {
-            $invoices = Invoice::with(['company:id,name', 'client:id,uuid,entreprise', 'bill:id,uuid,billable_id', 'ticket:id,code', 'tickets:id,code', 'avoir:id,invoice_id,uuid,code'])
+            $invoices = Invoice::with(['company:id,name', 'client:id,uuid,entreprise', 'bill:id,uuid,billable_id', 'tickets:id,code', 'avoir:id,invoice_id,uuid,code'])
                 ->where('company_id', 1)
 
                 ->withCount('bill')
                 ->withCount(['avoir'])
-                ->withCount('ticket')
                 ->withCount('tickets')
                 ->latest()
                 ->simplePaginate(30);
@@ -100,7 +98,6 @@ class InvoiceController extends Controller
     {
         $tickets = Client::findOrFail($client)->tickets()
             ->where('etat', Etat::REPARABLE)
-            ->doesntHave('invoice')
             ->doesntHave('invoices')
             ->get(['id', 'code']);
 
@@ -161,9 +158,6 @@ class InvoiceController extends Controller
         $invoice->price_tva = $this->calculateOnlyTva($totalPriceRemise);
 
         $invoice->client_id = $request->client;
-        if ($request->ticket) {
-            $invoice->ticket_id = $request->ticket;
-        }
 
         $invoice->company_id = $request->company;
 
@@ -258,9 +252,6 @@ class InvoiceController extends Controller
         $invoice->admin_notes = $request->admin_notes;
         // $invoice->client_notes = $request->client_notes;
         $invoice->condition_general = $request->condition_general;
-        if ($request->ticket) {
-            $invoice->ticket_id = $request->ticket;
-        }
 
         $invoice->save();
 

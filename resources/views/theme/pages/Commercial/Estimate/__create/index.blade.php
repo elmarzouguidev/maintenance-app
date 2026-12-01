@@ -58,7 +58,7 @@
                     <x-admin.form-select name="company" :label="__('invoice.form.company')" :options="$companies->pluck('name', 'id')->all()" :value="$selectedCompany" :placeholder="null" required x-model="company" />
                     @if ($ticket)
                         <input type="hidden" name="client" value="{{ $ticket->client_id }}">
-                        <input type="hidden" name="ticket" value="{{ $ticket->id }}">
+                        <input type="hidden" name="tickets[]" value="{{ $ticket->id }}">
                         <dl class="contents">
                             <x-admin.detail-item :label="__('invoice.form.client')">{{ optional($ticket->client)->entreprise }}</x-admin.detail-item>
                         </dl>

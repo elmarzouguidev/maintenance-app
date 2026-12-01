@@ -26,9 +26,9 @@ class EstimateFormRequest extends FormRequest
         return [
             'client' => ['required', 'integer'],
             'company' => ['required', 'integer'],
-            'ticket' => ['nullable', 'integer'],
 
             'tickets' => ['nullable', 'array'],
+            'tickets.*' => ['integer', 'exists:tickets,id'],
 
             'estimate_date' => ['required', 'date', 'date_format:Y-m-d'],
             'due_date' => ['required', 'date', 'date_format:Y-m-d'],

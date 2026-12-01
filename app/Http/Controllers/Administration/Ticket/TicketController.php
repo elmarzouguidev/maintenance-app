@@ -188,8 +188,8 @@ class TicketController extends Controller
         $ticket->load(['media' => function ($q) {
             $q->take(5);
         }, 'technicien:id,nom,prenom', 'client:id,entreprise', 'statuses']);
-        $ticket->load('delivery', 'invoice', 'estimate')
-            ->loadCount('delivery', 'invoice', 'estimate');
+        $ticket->load('delivery', 'invoices:id,uuid,full_number', 'estimates:id,uuid,full_number')
+            ->loadCount('delivery');
 
         // dd($ticket->statuses()->first()->name);
         return view('theme.pages.Ticket.__single_v2.index', compact('ticket'));

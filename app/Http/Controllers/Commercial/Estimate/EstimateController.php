@@ -49,19 +49,17 @@ class EstimateController extends Controller
                     AllowedFilter::scope('DateBetween', 'filters_date'),
                     AllowedFilter::scope('GetPeriod', 'filters_periods'),
                 )
-                ->with(['company:id,name,logo', 'client:id,entreprise,email', 'client.emails', 'ticket', 'tickets'])
+                ->with(['company:id,name,logo', 'client:id,entreprise,email', 'client.emails', 'tickets:id,code'])
                 ->withCount('invoice')
-                ->withCount('ticket')
                 ->withCount('tickets')
                 ->latest()
                 ->paginate(self::ESTIMATES_PER_PAGE)
                 ->withQueryString();
             // ->get();
         } else {
-            $estimates = Estimate::with(['company:id,name,logo', 'client:id,entreprise,email', 'client.emails', 'ticket', 'tickets'])
+            $estimates = Estimate::with(['company:id,name,logo', 'client:id,entreprise,email', 'client.emails', 'tickets:id,code'])
                 ->latest()
                 ->withCount('invoice')
-                ->withCount('ticket')
                 ->withCount('tickets')
                 ->paginate(self::ESTIMATES_PER_PAGE)
                 ->withQueryString();
@@ -105,7 +103,6 @@ class EstimateController extends Controller
         $tickets = Client::findOrFail($client)->tickets()
             ->where('etat', Etat::REPARABLE)
             ->where('status', Status::EN_ATTENTE_DE_DEVIS)
-            ->doesntHave('estimate')
             ->doesntHave('estimates')
             ->get(['id', 'code']);
 
@@ -180,30 +177,22 @@ class EstimateController extends Controller
         $estimate->price_tva = $this->calculateOnlyTva($totalPriceRemise);
 
         $estimate->client_id = $request->client;
-        $estimate->ticket_id = $request->ticket;
         $estimate->company_id = $request->company;
 
         $estimate->save();
 
         $estimate->articles()->createMany($estimateArticles);
 
-        if ($request->ticket && $request->ticket > 0) {
-            $estimate->ticket()->update(['status' => Status::EN_ATTENTE_DE_BON_DE_COMMAND]);
+        // Every ticket of the estimate (ticket_estimate) waits for the client's purchase order.
+        $estimate->tickets()->attach(collect($request->input('tickets', []))->filter()->unique()->values()->all());
 
-            $estimate->ticket->statuses()->attach(
-                Status::EN_ATTENTE_DE_BON_DE_COMMAND,
-                [
-                    'user_id' => auth()->id(),
-                    'start_at' => now(),
-                    'description' => __('status.history.'.Status::EN_ATTENTE_DE_BON_DE_COMMAND, ['user' => auth()->user()->full_name, 'number' => $estimate->code]),
-                ]
-            );
-        }
-
-        if (isset($request->tickets) && is_array($request->tickets) && count($request->tickets)) {
-            // dd($request->tickets);
-            $estimate->tickets()->attach($request->tickets);
-            $estimate->tickets()->update(['status' => Status::EN_ATTENTE_DE_BON_DE_COMMAND]);
+        foreach ($estimate->tickets as $ticket) {
+            $ticket->update(['status' => Status::EN_ATTENTE_DE_BON_DE_COMMAND]);
+            $ticket->statuses()->attach(Status::EN_ATTENTE_DE_BON_DE_COMMAND, [
+                'user_id' => auth()->id(),
+                'start_at' => now(),
+                'description' => __('status.history.'.Status::EN_ATTENTE_DE_BON_DE_COMMAND, ['user' => auth()->user()->full_name, 'number' => $estimate->code]),
+            ]);
         }
 
         $estimate->histories()->create([
@@ -321,8 +310,6 @@ class EstimateController extends Controller
         $this->authorize('delete', $estimate);
         if ($estimate) {
             $estimate->articles()->delete();
-
-            $estimate->ticket()->update(['status' => Status::EN_ATTENTE_DE_DEVIS]);
 
             $estimate->tickets->each->update(['status' => Status::EN_ATTENTE_DE_DEVIS]);
 

@@ -95,9 +95,7 @@
                             <td>
                                 <a href="{{ $estimate->url }}" class="font-medium tabular-nums hover:underline">{{ $estimate->code }}</a>
                                 <p class="text-caption text-fg-muted">{{ optional($estimate->company)->name }}</p>
-                                @if ($estimate->ticket_count > 0)
-                                    <p class="text-caption text-fg-muted tabular-nums">{{ $estimate->ticket?->code }}</p>
-                                @elseif ($estimate->tickets_count > 0)
+                                @if ($estimate->tickets_count > 0)
                                     <p class="text-caption text-fg-muted tabular-nums">{{ $estimate->tickets->pluck('code')->join(', ') }}</p>
                                 @endif
                             </td>

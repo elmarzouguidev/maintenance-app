@@ -71,9 +71,6 @@
                         <input type="hidden" name="company" value="{{ $estimate->company_id }}">
                         <input type="hidden" name="client" value="{{ $estimate->client_id }}">
                         <input type="hidden" name="estimated" value="{{ $estimate->uuid }}">
-                        @if ($estimate->ticket_id)
-                            <input type="hidden" name="ticket" value="{{ $estimate->ticket_id }}">
-                        @endif
                         <dl class="contents">
                             <x-admin.detail-item :label="__('invoice.form.company')">{{ optional($estimate->company)->name }}</x-admin.detail-item>
                             <x-admin.detail-item :label="__('invoice.form.client')">{{ optional($estimate->client)->entreprise }}</x-admin.detail-item>

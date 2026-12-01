@@ -27,9 +27,9 @@ class InvoiceFormRequest extends FormRequest
 
             'client' => ['required', 'integer'],
             'company' => ['required', 'integer'],
-            'ticket' => ['nullable', 'integer'],
 
             'tickets' => ['nullable', 'array'],
+            'tickets.*' => ['integer', 'exists:tickets,id'],
 
             'invoice' => ['nullable', 'numeric'], // avoir invoice
 

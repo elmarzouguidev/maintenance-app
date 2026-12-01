@@ -84,12 +84,12 @@
                             <h2 id="ticket-documents-title" class="admin-section-title">Documents</h2>
                         </div>
                         <ul class="admin-card-body space-y-2">
-                            @if ($ticket->estimate_count > 0)
-                                <li><a href="{{ route('public.show.estimate', [$ticket->estimate->uuid, 'has_header' => true]) }}" target="_blank" rel="noopener" class="text-small font-medium text-accent hover:underline">Devis {{ $ticket->estimate->full_number }}</a></li>
-                            @endif
-                            @if ($ticket->invoice_count > 0)
-                                <li><a href="{{ route('public.show.invoice', [$ticket->invoice->uuid, 'has_header' => true]) }}" target="_blank" rel="noopener" class="text-small font-medium text-accent hover:underline">Facture {{ $ticket->invoice->full_number }}</a></li>
-                            @endif
+                            @foreach ($ticket->estimates as $estimate)
+                                <li><a href="{{ route('public.show.estimate', [$estimate->uuid, 'has_header' => true]) }}" target="_blank" rel="noopener" class="text-small font-medium text-accent hover:underline">Devis {{ $estimate->full_number }}</a></li>
+                            @endforeach
+                            @foreach ($ticket->invoices as $invoice)
+                                <li><a href="{{ route('public.show.invoice', [$invoice->uuid, 'has_header' => true]) }}" target="_blank" rel="noopener" class="text-small font-medium text-accent hover:underline">Facture {{ $invoice->full_number }}</a></li>
+                            @endforeach
                             <li><a href="{{ route('admin:tickets.report.generate', $ticket->uuid) }}" target="_blank" rel="noopener" class="text-small font-medium text-accent hover:underline">Rapport complet</a></li>
                             <li><a href="{{ $ticket->historical_url }}" class="text-small font-medium text-accent hover:underline">Historique</a></li>
                         </ul>

@@ -106,9 +106,7 @@
                             <td>
                                 <a href="{{ $invoice->url }}" class="font-medium tabular-nums hover:underline">{{ $invoice->code }}</a>
                                 <p class="text-caption text-fg-muted">{{ optional($invoice->company)->name }}</p>
-                                @if ($invoice->ticket_count > 0)
-                                    <p class="text-caption text-fg-muted tabular-nums">{{ $invoice->ticket?->code }}</p>
-                                @elseif ($invoice->tickets_count > 0)
+                                @if ($invoice->tickets_count > 0)
                                     <p class="text-caption text-fg-muted tabular-nums">{{ $invoice->tickets->pluck('code')->join(', ') }}</p>
                                 @endif
                             </td>

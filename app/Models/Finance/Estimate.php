@@ -39,7 +39,6 @@ class Estimate extends Model
         'payment_mode',
         'invoice_id',
         'client_id',
-        'ticket_id',
         'company_id',
         'is_send',
         'active',
@@ -71,11 +70,6 @@ class Estimate extends Model
     public function client()
     {
         return $this->belongsTo(Client::class);
-    }
-
-    public function ticket()
-    {
-        return $this->belongsTo(Ticket::class);
     }
 
     public function tickets()

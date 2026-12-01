@@ -107,7 +107,7 @@ it('returns the client tickets that can be invoiced', function () {
     makeTicket($this->client->id, 'TCK-2', Etat::NON_REPARABLE);
     $invoiced = makeTicket($this->client->id, 'TCK-3');
     $invoice = makeInvoice($this->companyId, $this->client->id, '00009');
-    DB::table('invoices')->where('id', $invoice->id)->update(['ticket_id' => $invoiced]);
+    DB::table('ticket_invoice')->insert(['invoice_id' => $invoice->id, 'ticket_id' => $invoiced]);
 
     $this->getJson(route('commercial:invoices.client.tickets', $this->client->id))
         ->assertOk()

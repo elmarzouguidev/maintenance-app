@@ -33,7 +33,6 @@ trait TicketScopes
         $query->where('etat', Etat::REPARABLE)
             ->where('status', Status::LIVRE)
             ->where('can_invoiced', true)
-            ->whereDoesntHave('invoice')
             ->whereDoesntHave('invoices');
     }
 

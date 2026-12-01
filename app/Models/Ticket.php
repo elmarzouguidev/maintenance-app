@@ -106,21 +106,19 @@ class Ticket extends Model implements HasMedia
         return $this->belongsTo(Client::class);
     }
 
-    public function estimate()
-    {
-        return $this->hasOne(Estimate::class);
-    }
-
+    /**
+     * The estimates of the ticket (ticket_estimate). The only link since 2026-12-01: the former
+     * estimates.ticket_id (estimate()) was moved into this pivot.
+     */
     public function estimates()
     {
         return $this->belongsToMany(Estimate::class, 'ticket_estimate', 'ticket_id', 'estimate_id');
     }
 
-    public function invoice()
-    {
-        return $this->hasOne(Invoice::class)->withDefault();
-    }
-
+    /**
+     * The invoices of the ticket (ticket_invoice). The only link since 2026-12-01: the former
+     * invoices.ticket_id (invoice()) was moved into this pivot.
+     */
     public function invoices()
     {
         return $this->belongsToMany(Invoice::class, 'ticket_invoice', 'ticket_id', 'invoice_id');
@@ -278,7 +276,6 @@ class Ticket extends Model implements HasMedia
         return $query->whereNotNull('user_id')->whereEtat(Etat::REPARABLE)
             ->where('can_invoiced', true)
             ->whereStatus(TicketStatus::LIVRE)
-            ->whereDoesntHave('invoice')
             ->whereDoesntHave('invoices')
             ->latest()->count();
     }

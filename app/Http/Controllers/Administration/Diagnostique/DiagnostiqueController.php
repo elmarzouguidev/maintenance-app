@@ -84,7 +84,7 @@ class DiagnostiqueController extends Controller
     public function diagnose(Ticket $ticket)
     {
         if (auth()->user()->can('diagnostic.confirm')) {
-            $ticket->loadCount('estimate');
+            $ticket->load('estimates:id,uuid,full_number');
         }
         if (auth()->user()->worksOnTickets() && $ticket->diagnoseReports()->count() > 0 && $ticket->diagnoseReports->close_report) {
             return redirect()->route('admin:tickets.list');
@@ -196,7 +196,7 @@ class DiagnostiqueController extends Controller
                 ]);
 
             $ticket->update(['status' => Status::A_REPARER]);
-            $ticket->estimate()->update(['status' => Response::DEVIS_ACCEPTE]);
+            $ticket->estimates->each->update(['status' => Response::DEVIS_ACCEPTE]);
 
             // $ticket->diagnoseReports()->update(['close_report' => true]);
         } elseif ((int) $request->response == Response::DEVIS_NON_ACCEPTE) {
@@ -209,7 +209,7 @@ class DiagnostiqueController extends Controller
                 ]);
 
             $ticket->update(['status' => Status::RETOUR_DEVIS_NON_CONFIRME]);
-            $ticket->estimate()->update(['status' => Response::DEVIS_NON_ACCEPTE]);
+            $ticket->estimates->each->update(['status' => Response::DEVIS_NON_ACCEPTE]);
 
             // $ticket->diagnoseReports()->update(['close_report' => true]);
         }

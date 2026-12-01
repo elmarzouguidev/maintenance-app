@@ -90,12 +90,9 @@
                     <x-admin.form-select name="payment_mode" :label="__('invoice.form.payment_method')" :options="array_combine($paymentModes, $paymentModes)" :value="(string) $invoice->payment_mode" :placeholder="null" required />
                     <x-admin.form-input name="bc_code" label="BC" :value="(string) $invoice->bc_code" />
                     <x-admin.form-input name="bl_code" label="BL" :value="(string) $invoice->bl_code" />
-                    @if ($invoice->tickets_count === 0)
-                        <x-admin.form-select name="ticket" label="Ticket" :options="$tickets->pluck('code', 'id')->all()" :value="(string) $invoice->ticket_id" placeholder="Aucun ticket" />
-                    @endif
                 </div>
 
-                @if ($invoice->tickets_count > 0)
+                @if ($tickets->isNotEmpty())
                     <fieldset class="space-y-2 border-t border-line pt-5">
                         <legend class="admin-form-label">Tickets</legend>
                         <div class="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
