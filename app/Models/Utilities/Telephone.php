@@ -9,9 +9,9 @@ use Illuminate\Database\Eloquent\Model;
 
 class Telephone extends Model
 {
+    use GetModelByUuid;
     use HasFactory;
     use UuidGenerator;
-    use GetModelByUuid;
 
     /**
      * The attributes that are mass assignable.
@@ -28,11 +28,14 @@ class Telephone extends Model
     /**
      * The attributes that should be cast.
      *
-     * @var array
+     * @return array<string, string>
      */
-    protected $casts = [
-        //'email_verified_at' => 'datetime',
-    ];
+    protected function casts(): array
+    {
+        return [
+            // 'email_verified_at' => 'datetime',
+        ];
+    }
 
     public function telephoneable()
     {

@@ -33,7 +33,8 @@ class CompanyRepository extends AppRepository implements CompanyInterface
                 return $this->company->all($fields);
             });
         }
-        //dd('no cache');
+
+        // dd('no cache');
         return $this->company->all($fields);
     }
 

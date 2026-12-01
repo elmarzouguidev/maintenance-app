@@ -56,19 +56,27 @@ class Ticket extends Model implements HasMedia
         'created_at',
     ];
 
-    protected $casts = [
-        'can_invoiced' => 'boolean',
-        'livrable' => 'boolean',
-        'etat' => 'integer',
-        'status' => 'integer',
-        'started_at' => 'date',
-        'finished_at' => 'date',
-        'can_make_report' => 'boolean',
-        'is_retour' => 'boolean',
+    /**
+     * The attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'can_invoiced' => 'boolean',
+            'livrable' => 'boolean',
+            'etat' => 'integer',
+            'status' => 'integer',
+            'started_at' => 'date',
+            'finished_at' => 'date',
+            'can_make_report' => 'boolean',
+            'is_retour' => 'boolean',
 
-        'statuses.pivot.start_at' => 'date',
-        'statuses.pivot.end_at' => 'date',
-    ];
+            'statuses.pivot.start_at' => 'date',
+            'statuses.pivot.end_at' => 'date',
+        ];
+    }
 
     protected $appends = ['code'];
     // protected static  $logAttributes = ['etat', 'status'];

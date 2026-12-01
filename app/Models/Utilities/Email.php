@@ -9,9 +9,9 @@ use Illuminate\Database\Eloquent\Model;
 
 class Email extends Model
 {
+    use GetModelByUuid;
     use HasFactory;
     use UuidGenerator;
-    use GetModelByUuid;
 
     protected $fillable = [
         'email',

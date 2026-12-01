@@ -18,12 +18,12 @@ class CreateTicketUserTable extends Migration
             $table->uuid('uuid')->unique()->nullable();
 
             $table->foreignId('user_id')
-            ->index()
-            ->constrained();
+                ->index()
+                ->constrained();
 
             $table->foreignId('ticket_id')
-            ->index()
-            ->constrained();
+                ->index()
+                ->constrained();
         });
     }
 

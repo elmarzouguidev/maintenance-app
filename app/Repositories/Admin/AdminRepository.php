@@ -36,12 +36,13 @@ class AdminRepository extends AppRepository implements AdminInterface
     public function getAdmins()
     {
         if ($this->useCache()) {
-            //dd('oui');
+            // dd('oui');
             return $this->setCache()->remember('all_admins_cache', $this->timeToLive(), function () {
                 return $this->admin->all();
             });
         }
-        //dd('nooo');
+
+        // dd('nooo');
         return $this->admin->all();
     }
 

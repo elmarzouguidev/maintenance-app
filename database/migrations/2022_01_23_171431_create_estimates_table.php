@@ -1,5 +1,6 @@
 <?php
 
+use App\Constants\Response;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -18,18 +19,18 @@ class CreateEstimatesTable extends Migration
             $table->uuid('uuid')->unique();
 
             $table->foreignId('invoice_id')
-                //->index()
+                // ->index()
                 ->nullable();
             $table->foreignId('client_id')
-                //->index()
+                // ->index()
                 ->nullable()
                 ->constrained();
             $table->foreignId('ticket_id')
-                //->index()
+                // ->index()
                 ->nullable()
                 ->constrained();
             $table->foreignId('company_id')
-                //->index()
+                // ->index()
                 ->constrained();
 
             $table->string('code');
@@ -39,7 +40,7 @@ class CreateEstimatesTable extends Migration
             $table->unsignedBigInteger('price_total')->default(0);
             $table->unsignedBigInteger('price_tva')->default(0);
 
-            $table->integer('status')->default(\App\Constants\Response::DEVIS_EN_ATTENTE);
+            $table->integer('status')->default(Response::DEVIS_EN_ATTENTE);
 
             $table->date('estimate_date')->nullable();
             $table->date('due_date')->nullable();

@@ -41,7 +41,8 @@ class ClientRepository extends AppRepository implements ClientInterface
                 return $this->client->all();
             });
         }
-        //dd('no cache');
+
+        // dd('no cache');
         return $this->client->all();
     }
 

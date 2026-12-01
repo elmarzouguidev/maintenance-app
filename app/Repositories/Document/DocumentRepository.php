@@ -36,12 +36,13 @@ class DocumentRepository extends AppRepository implements DocumentInterface
     public function getDocuments()
     {
         if ($this->useCache()) {
-            //dd('oui');
+            // dd('oui');
             return $this->setCache()->remember('all_documents_cache', $this->timeToLive(), function () {
                 return $this->document->all();
             });
         }
-        //dd('nooo');
+
+        // dd('nooo');
         return $this->document->all();
     }
 

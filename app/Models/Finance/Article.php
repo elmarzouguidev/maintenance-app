@@ -12,13 +12,13 @@ class Article extends Model
     use HasFactory;
     use UuidGenerator;
 
-    //use SoftDeletes;
+    // use SoftDeletes;
 
     protected $fillable = [
         'articleable_id',
         'articleable_type',
         'designation',
-        //'description',
+        // 'description',
         'quantity',
         'prix_unitaire',
         'montant_ht',
@@ -27,12 +27,20 @@ class Article extends Model
         'taux_remise',
     ];
 
-    protected $casts = [
-        'quantity' => 'integer',
-        'remise_fix' => 'boolean',
-        //'montant_ht' => 'integer',
-        //'prix_unitaire' => 'integer'
-    ];
+    /**
+     * The attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'quantity' => 'integer',
+            'remise_fix' => 'boolean',
+            // 'montant_ht' => 'integer',
+            // 'prix_unitaire' => 'integer'
+        ];
+    }
 
     public function articleable()
     {
@@ -54,10 +62,10 @@ class Article extends Model
         return number_format($this->taux_remise, 2);
     }
 
-   /* public function setDescriptionAttribute($value)
-    {
-        $this->attributes['description'] = nl2br($value);
-    }*/
+    /* public function setDescriptionAttribute($value)
+     {
+         $this->attributes['description'] = nl2br($value);
+     }*/
 
     public function setDesignationAttribute($value)
     {

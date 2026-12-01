@@ -32,12 +32,13 @@ class ProviderRepository extends AppRepository implements ProviderInterface
     public function Providers()
     {
         if ($this->useCache()) {
-            //dd('oui');
+            // dd('oui');
             return $this->setCache()->remember('all_providers_cache', $this->timeToLive(), function () {
                 return $this->provider->all();
             });
         }
-        //dd('nooo');
+
+        // dd('nooo');
         return $this->provider->all();
     }
 

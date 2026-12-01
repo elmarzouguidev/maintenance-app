@@ -24,7 +24,7 @@ class CompanyUpdateFormRequest extends FormRequest
      */
     public function rules()
     {
-        //dd($this->route('company'),"From UpdateRequest");
+        // dd($this->route('company'),"From UpdateRequest");
         return [
             'name' => ['required', 'string', Rule::unique('companies')->ignore($this->route('company'), 'uuid')],
             'website' => ['nullable', 'url', Rule::unique('companies')->ignore($this->route('company'), 'uuid')],

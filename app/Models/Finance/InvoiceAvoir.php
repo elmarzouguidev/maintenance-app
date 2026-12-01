@@ -25,11 +25,19 @@ class InvoiceAvoir extends Model
 
     protected $fillable = ['status', 'type', 'is_send', 'condition_general'];
 
-    protected $casts = [
-        'due_date' => 'date:Y-m-d',
-        'invoice_date' => 'date:Y-m-d',
-        'is_send' => 'boolean',
-    ];
+    /**
+     * The attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'due_date' => 'date:Y-m-d',
+            'invoice_date' => 'date:Y-m-d',
+            'is_send' => 'boolean',
+        ];
+    }
 
     public function invoice()
     {

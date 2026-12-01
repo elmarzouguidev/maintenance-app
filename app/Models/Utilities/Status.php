@@ -10,8 +10,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Status extends Model
 {
-    use HasFactory;
     use GetModelByUuid;
+    use HasFactory;
     use UuidGenerator;
 
     protected $fillable = [
@@ -20,17 +20,25 @@ class Status extends Model
         'active',
     ];
 
-    protected $casts = [
+    /**
+     * The attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
 
-        'tickets.pivot.start_at' => 'date',
-        'tickets.pivot.end_at' => 'date',
-    ];
+            'tickets.pivot.start_at' => 'date',
+            'tickets.pivot.end_at' => 'date',
+        ];
+    }
 
     public function tickets()
     {
         return $this->belongsToMany(Ticket::class, 'ticket_status', 'status_id', 'ticket_id')
-        ->withPivot(['description', 'start_at', 'end_at', 'ticket_stop'])
-        ->withTimestamps();
+            ->withPivot(['description', 'start_at', 'end_at', 'ticket_stop'])
+            ->withTimestamps();
     }
 
     /*public function tickets()

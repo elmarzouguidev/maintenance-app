@@ -8,9 +8,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * @return void
-     */
     public function up(): void
     {
         Schema::create('b_livraisons', function (Blueprint $table) {
@@ -28,7 +25,6 @@ return new class extends Migration
             $table->date('date_approved')->nullable();
             $table->date('date_due')->nullable();
 
-       
             $table->foreignId('provider_id')->index()->nullable();
             $table->foreignId('company_id')->index()->nullable();
 
@@ -43,9 +39,6 @@ return new class extends Migration
         });
     }
 
-    /**
-     * @return void
-     */
     public function down(): void
     {
         Schema::dropIfExists('b_livraisons');

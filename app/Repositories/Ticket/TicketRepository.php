@@ -36,12 +36,13 @@ class TicketRepository extends AppRepository implements TicketInterface
     public function getTickets()
     {
         if ($this->useCache()) {
-            //dd('oui');
+            // dd('oui');
             return $this->setCache()->remember('all_tickets_cache', $this->timeToLive(), function () {
                 return $this->ticket->all();
             });
         }
-        //dd('nooo');
+
+        // dd('nooo');
         return $this->ticket->all();
     }
 

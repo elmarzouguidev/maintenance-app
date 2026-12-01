@@ -26,13 +26,21 @@ class Report extends Model
         'close_report',
     ];
 
-    protected $casts = [
+    /**
+     * The attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
 
-        'active' => 'boolean',
-        'close_report' => 'boolean',
-        'user_id' => 'integer',
-        'ticket_id' => 'integer',
-    ];
+            'active' => 'boolean',
+            'close_report' => 'boolean',
+            'user_id' => 'integer',
+            'ticket_id' => 'integer',
+        ];
+    }
 
     public function getFullDateAttribute()
     {

@@ -2,6 +2,7 @@
 
 namespace App\Scopes;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Scope;
 
 trait DefaultCompanyTrait
@@ -9,8 +10,8 @@ trait DefaultCompanyTrait
     /**
      * Scope a query to only include popular users.
      *
-     * @param  \Illuminate\Database\Eloquent\Builder  $query
-     * @return \Illuminate\Database\Eloquent\Builder
+     * @param  Builder  $query
+     * @return Builder
      */
     public function scopeDefaultCompany($query)
     {

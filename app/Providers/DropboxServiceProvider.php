@@ -20,11 +20,11 @@ class DropboxServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Storage::extend('dropbox', function ($app, $config) {
-            $client = new DropBoxClient(
+            $client = new DropboxClient(
                 $config['authorization_token']
             );
 
-            return  new Filesystem(new DropboxAdapter($client));
+            return new Filesystem(new DropboxAdapter($client));
         });
     }
 }

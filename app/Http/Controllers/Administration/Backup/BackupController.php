@@ -24,12 +24,12 @@ class BackupController extends Controller
     {
         if ($request->has('disk')) {
             $drive = (object) $request->validate([
-                'disk' => [new StoreToDisk()],
+                'disk' => [new StoreToDisk],
             ]);
 
             $files = collect(Storage::disk($drive->disk)->listContents())
                 ->map(function ($backup) {
-                    return  [
+                    return [
                         'path' => $backup['name'],
                         'date' => Carbon::createFromTimestamp($backup['timestamp'])->format('d-m-Y'),
                         'size' => Format::humanReadableSize($backup['size']),
@@ -100,7 +100,8 @@ class BackupController extends Controller
     public function makeBackup(string $option = 'only-db')
     {
         dispatch(new CreateBackupJob($option));
-        //->onQueue(config('laravel_backup_panel.queue'));
+
+        // ->onQueue(config('laravel_backup_panel.queue'));
         return redirect()->back()->with('success', 'le backup a été crée ...');
     }
 

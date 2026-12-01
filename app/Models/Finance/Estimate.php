@@ -17,13 +17,13 @@ use Illuminate\Support\Carbon;
 
 class Estimate extends Model
 {
-    use HasFactory;
-    use UuidGenerator;
-    use GetModelByUuid;
     use DefaultCompanyTrait;
-    //use SoftDeletes;
+    // use SoftDeletes;
 
     use EstimateScopes;
+    use GetModelByUuid;
+    use HasFactory;
+    use UuidGenerator;
 
     protected $fillable = [
         'is_invoiced',
@@ -48,14 +48,20 @@ class Estimate extends Model
 
     protected $with = [];
 
-    //protected $dates = ['due_date', 'estimate_date'];
-
-    protected $casts = [
-        'is_send' => 'boolean',
-        'due_date' => 'date:Y-m-d',
-        'estimate_date' => 'date:Y-m-d',
-        'has_header' => 'boolean',
-    ];
+    /**
+     * The attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'is_send' => 'boolean',
+            'due_date' => 'date:Y-m-d',
+            'estimate_date' => 'date:Y-m-d',
+            'has_header' => 'boolean',
+        ];
+    }
 
     public function invoice()
     {
@@ -99,7 +105,7 @@ class Estimate extends Model
 
     public function getConditionAttribute()
     {
-        //dd($this->condition_general);
+        // dd($this->condition_general);
         return str_replace('<br />', "\n", $this->attributes['condition_general']);
     }
 
@@ -174,14 +180,14 @@ class Estimate extends Model
 
     public function scopeFiltersCompanies(Builder $query, $company)
     {
-        //$company = Company::whereUuid($company)->firstOrFail()->id;
+        // $company = Company::whereUuid($company)->firstOrFail()->id;
 
         return $query->where('company_id', $company);
     }
 
     public function scopeFiltersPeriods(Builder $query, $period): Builder
     {
-        //dd($period);
+        // dd($period);
         if ($period == 1) {
             return $query->whereBetween(
                 'estimate_date',
@@ -245,10 +251,10 @@ class Estimate extends Model
 
         static::creating(function ($model) {
             if ($model->company->estimates->count() <= 0) {
-                //dd('OOO empty');
+                // dd('OOO empty');
                 $number = $model->company?->estimate_start_number;
             } else {
-                //dd('Not empty ooo');
+                // dd('Not empty ooo');
                 $number = ($model->company?->estimates->max('code') + 1);
             }
 

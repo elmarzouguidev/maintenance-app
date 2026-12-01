@@ -2,6 +2,4 @@
 
 namespace App\Models\Filters;
 
-trait ClientFilters
-{
-}
+trait ClientFilters {}

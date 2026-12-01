@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\Commercial\BCommand;
 
-use App\Rules\DecimalRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class BCFormRequest extends FormRequest
@@ -29,12 +28,12 @@ class BCFormRequest extends FormRequest
             'provider' => ['required', 'integer'],
             'company' => ['required', 'integer'],
 
-            //'code' => ['required', 'string', 'unique:b_commands'],
+            // 'code' => ['required', 'string', 'unique:b_commands'],
             'date_command' => ['required', 'date', 'date_format:Y-m-d'],
             // 'date_due' => ['required', 'date', 'date_format:d-m-Y'],
 
             'admin_notes' => ['nullable', 'string'],
-            //'client_notes' => ['nullable', 'string'],
+            // 'client_notes' => ['nullable', 'string'],
             'condition_general' => ['nullable', 'string'],
 
             'articles' => ['required', 'array'],
@@ -42,7 +41,7 @@ class BCFormRequest extends FormRequest
             'articles.*.description' => ['nullable', 'string'],
             'articles.*.quantity' => ['required', 'integer'],
             'articles.*.prix_unitaire' => ['required', 'regex:/^(([0-9]*)(\.([0-9]{0,2}+))?)$/'],
-            //'articles.*.montant_ht' => ['nullable', 'numeric'],
+            // 'articles.*.montant_ht' => ['nullable', 'numeric'],
 
         ];
     }

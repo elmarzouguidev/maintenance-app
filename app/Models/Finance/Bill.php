@@ -13,10 +13,10 @@ use Illuminate\Support\Carbon;
 
 class Bill extends Model
 {
+    use DefaultCompanyTrait;
+    use GetModelByUuid;
     use HasFactory;
     use UuidGenerator;
-    use GetModelByUuid;
-    use DefaultCompanyTrait;
 
     protected $fillable = [
         'bill_date',
@@ -32,9 +32,17 @@ class Bill extends Model
         'added_by',
     ];
 
-    protected $casts = [
-        'bill_date' => 'date:Y-m-d',
-    ];
+    /**
+     * The attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'bill_date' => 'date:Y-m-d',
+        ];
+    }
 
     public function billable()
     {
@@ -83,7 +91,7 @@ class Bill extends Model
 
     public function scopeFiltersCompanies(Builder $query, $company)
     {
-        //$company = Company::whereUuid($company)->firstOrFail()->id;
+        // $company = Company::whereUuid($company)->firstOrFail()->id;
 
         return $query->where('company_id', $company);
     }
@@ -114,7 +122,7 @@ class Bill extends Model
 
     public function scopeFiltersPeriods(Builder $query, $period): Builder
     {
-        //dd($period,"dd");
+        // dd($period,"dd");
         if ($period == 1) {
             return $query->whereBetween(
                 'bill_date',
@@ -151,6 +159,7 @@ class Bill extends Model
                 ]
             );
         }
+
         return $query;
     }
 

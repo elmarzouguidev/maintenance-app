@@ -45,15 +45,15 @@ class CreateInvoicesTable extends Migration
             $table->mediumText('condition_general')->nullable();
 
             $table->foreignId('client_id')
-                //->index()
+                // ->index()
                 ->nullable()
                 ->constrained();
             $table->foreignId('ticket_id')
-                //->index()
+                // ->index()
                 ->nullable()
                 ->constrained();
             $table->foreignId('company_id')
-                //->index()
+                // ->index()
                 ->constrained();
 
             $table->timestamps();

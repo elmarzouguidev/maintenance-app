@@ -17,7 +17,7 @@ class ArticleUpdateFormRequest extends FormRequest
     {
         return [
             'estimate' => ['required', 'uuid'],
-            //'estimateid' => ['required', 'integer'],
+            // 'estimateid' => ['required', 'integer'],
 
             'articleuuid' => ['required', 'uuid'],
 

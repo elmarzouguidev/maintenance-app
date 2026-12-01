@@ -17,12 +17,12 @@ use Illuminate\Support\Carbon;
 
 class Invoice extends Model
 {
+    use DefaultCompanyTrait;
+    use GetModelByUuid;
     use HasFactory;
     use UuidGenerator;
-    use GetModelByUuid;
-    use DefaultCompanyTrait;
 
-    //use SoftDeletes;
+    // use SoftDeletes;
 
     protected $fillable = [
         'status',
@@ -39,14 +39,20 @@ class Invoice extends Model
         'ht_price_remise',
     ];
 
-    // protected $dates = ['due_date'];
-
-    protected $casts = [
-        'due_date' => 'date:Y-m-d',
-        'invoice_date' => 'date:Y-m-d',
-        'is_send' => 'boolean',
-        'remise_fix' => 'boolean',
-    ];
+    /**
+     * The attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'due_date' => 'date:Y-m-d',
+            'invoice_date' => 'date:Y-m-d',
+            'is_send' => 'boolean',
+            'remise_fix' => 'boolean',
+        ];
+    }
 
     public function avoir()
     {
@@ -100,7 +106,7 @@ class Invoice extends Model
 
     public function getConditionAttribute()
     {
-        //dd($this->condition_general);
+        // dd($this->condition_general);
         return str_replace('<br />', "\n", $this->attributes['condition_general']);
     }
 
@@ -182,14 +188,14 @@ class Invoice extends Model
 
     public function scopeFiltersCompanies(Builder $query, $company)
     {
-        //$company = Company::whereUuid($company)->firstOrFail()->id;
+        // $company = Company::whereUuid($company)->firstOrFail()->id;
 
         return $query->where('company_id', $company);
     }
 
     public function scopeFiltersClients(Builder $query, $client)
     {
-        //$company = Company::whereUuid($company)->firstOrFail()->id;
+        // $company = Company::whereUuid($company)->firstOrFail()->id;
 
         return $query->where('client_id', $client);
     }
@@ -211,7 +217,7 @@ class Invoice extends Model
 
     public function scopeFiltersPeriods(Builder $query, $period): Builder
     {
-        //dd($period,"dd");
+        // dd($period,"dd");
         if ($period == 1) {
             return $query->whereBetween(
                 'invoice_date',

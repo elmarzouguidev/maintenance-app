@@ -2,14 +2,14 @@
 
 namespace App\Helpers;
 
-use Illuminate\Support\Facades\Storage;
 use App\Settings\TicketSettings;
+use Illuminate\Support\Facades\Storage;
 
 class Helper
 {
-    use FrontHelpers;
     use BackHelpers;
     use CalculatorHelpers;
+    use FrontHelpers;
     use InvoiceHelpers;
 
     public static function new()

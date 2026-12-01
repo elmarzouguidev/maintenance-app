@@ -22,9 +22,10 @@ class TicketSeeder extends Seeder
         // Get existing clients and users for realistic relationships
         $clients = Client::all();
         $users = User::all();
-        
+
         if ($clients->isEmpty()) {
             $this->command->warn('No clients found. Creating tickets without client relationships.');
+
             return;
         }
 

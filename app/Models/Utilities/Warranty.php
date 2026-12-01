@@ -25,14 +25,22 @@ class Warranty extends Model
         'notify_client',
     ];
 
-    protected $casts = [
+    /**
+     * The attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
 
-        'start_at' => 'date:d-m-Y',
-        'end_at' => 'date:d-m-Y',
-        'active' => 'boolean',
-        'notify_admin' => 'boolean',
-        'notify_client' => 'boolean',
-    ];
+            'start_at' => 'date:d-m-Y',
+            'end_at' => 'date:d-m-Y',
+            'active' => 'boolean',
+            'notify_admin' => 'boolean',
+            'notify_client' => 'boolean',
+        ];
+    }
 
     public function ticket()
     {
