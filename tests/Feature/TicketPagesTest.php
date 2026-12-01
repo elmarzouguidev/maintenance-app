@@ -107,6 +107,7 @@ it('renders the ticket overview with its documents', function () {
         ->assertSee('Imprimante laser')
         ->assertSee('Ne démarre plus')
         ->assertSee('Réparable')
+        ->assertSee('Aucune photo')
         ->assertSee('href="'.route('admin:tickets.report.generate', $ticket->uuid).'"', false)
         ->assertDontSee('magnific-popup', false);
 });

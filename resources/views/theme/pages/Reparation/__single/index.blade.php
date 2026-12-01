@@ -57,6 +57,8 @@
                 <section aria-labelledby="repair-ticket-title" class="admin-card overflow-hidden">
                     @if ($photo)
                         <img src="{{ $photo }}" alt="Photo : {{ $ticket->article }}" class="aspect-video w-full object-cover">
+                    @else
+                        <x-tickets.photo-placeholder class="aspect-video" />
                     @endif
                     <div class="admin-card-body space-y-3">
                         <h2 id="repair-ticket-title" class="admin-section-title">{{ $ticket->article }}</h2>

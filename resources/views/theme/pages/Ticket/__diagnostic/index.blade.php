@@ -43,17 +43,17 @@
             <div class="admin-card p-5 sm:p-6">
                 <x-admin.detail-section :title="$ticket->article">
                     <div class="text-body text-fg">{!! sanitize_html($ticket->description) !!}</div>
-                    @if ($photos->isNotEmpty())
-                        <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Photos">
-                            @foreach ($photos as $photo)
-                                <li>
-                                    <a href="{{ $photo->getFullUrl() }}" target="_blank" rel="noopener" class="block overflow-hidden rounded-control border border-line hover:border-line-strong">
-                                        <img src="{{ $photo->getFullUrl() }}" alt="Photo {{ $loop->iteration }} : {{ $ticket->article }}" class="aspect-square w-full object-cover" loading="lazy">
-                                    </a>
-                                </li>
-                            @endforeach
-                        </ul>
-                    @endif
+                    <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Photos">
+                        @forelse ($photos as $photo)
+                            <li>
+                                <a href="{{ $photo->getFullUrl() }}" target="_blank" rel="noopener" class="block overflow-hidden rounded-control border border-line hover:border-line-strong">
+                                    <img src="{{ $photo->getFullUrl() }}" alt="Photo {{ $loop->iteration }} : {{ $ticket->article }}" class="aspect-square w-full object-cover" loading="lazy">
+                                </a>
+                            </li>
+                        @empty
+                            <li><x-tickets.photo-placeholder class="aspect-square rounded-control border border-dashed border-line-strong" /></li>
+                        @endforelse
+                    </ul>
                 </x-admin.detail-section>
 
                 @if ($user->can('diagnostic.confirm'))

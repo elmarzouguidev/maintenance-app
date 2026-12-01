@@ -61,6 +61,10 @@
                     <a href="{{ $photo }}" target="_blank" rel="noopener" class="admin-card block overflow-hidden">
                         <img src="{{ $photo }}" alt="Photo : {{ $ticket->article }}" class="aspect-video w-full object-cover">
                     </a>
+                @else
+                    <div class="admin-card overflow-hidden">
+                        <x-tickets.photo-placeholder class="aspect-video" />
+                    </div>
                 @endif
 
                 @if ($canReassign)
