@@ -1,9 +1,10 @@
 {{--
-    Diagnostics, admin view (K2): diagnostic.index for SuperAdmin/Admin/ASSISTANTE DIRECTEUR,
-    the diagnosed tickets waiting for an estimate, for a purchase order or not repairable; kit
-    filters, tabs and tables. Filters send the same appFilter[...] parameters (client, state,
-    technician, DateBetween); the state now posts the Etat value: it posted "reparable", which
-    never matched the integer column (BL-88).
+    Diagnostics, admin view: diagnostic.index for diagnostic.browse, the diagnosed tickets
+    waiting for an estimate, for a purchase order or not repairable (steps from
+    App\Support\DiagnosticBoard::adminSteps(), the selected step paginated). Filters send the
+    appFilter[...] parameters (client, state, technician, DateBetween) and keep the selected
+    step; the state posts the Etat value: it posted "reparable", which never matched the integer
+    column (BL-88).
 --}}
 @extends('layouts.admin')
 
@@ -17,11 +18,6 @@
         [$dateStart, $dateEnd] = array_pad(explode(',', (string) ($filters['DateBetween'] ?? '')), 2, '');
         $hasFilters = $filters !== [];
         $listUrl = route('admin:diagnostic.index');
-        $tabs = [
-            ['key' => 'en-attent-de-devis', 'label' => 'En attente de devis', 'url' => 'ticket_url', 'action' => 'Traiter le ticket'],
-            ['key' => 'en-attent-de-bc', 'label' => 'En attente de BC', 'url' => 'ticket_url', 'action' => 'Traiter le ticket'],
-            ['key' => 'retour-non-reparable', 'label' => 'Non réparables', 'url' => 'ticket_url', 'action' => null],
-        ];
     @endphp
 
     <div class="space-y-6">
@@ -41,6 +37,7 @@
                     }
                 ">
                 <input type="hidden" name="appFilter[DateBetween]" x-ref="dateBetween">
+                <input type="hidden" name="etape" value="{{ $step['key'] }}">
                 <div class="grid gap-4 md:grid-cols-3 xl:grid-cols-5">
                     <x-admin.form-select2 name="appFilter[GetClient]" label="Client" :options="$clients->pluck('entreprise', 'id')->all()" :value="(string) ($filters['GetClient'] ?? '')" placeholder="Tous les clients" />
                     <x-admin.form-select name="appFilter[GetEtat]" id="filter-etat" label="État" :options="[Etat::REPARABLE => 'Réparable', Etat::NON_REPARABLE => 'Non réparable']" :value="(string) ($filters['GetEtat'] ?? '')" placeholder="Tous les états" />
@@ -51,12 +48,12 @@
                 <div class="flex flex-wrap items-center gap-3">
                     <x-admin.button type="submit" variant="secondary" icon="filter">Filtrer</x-admin.button>
                     @if ($hasFilters)
-                        <x-admin.button href="{{ $listUrl }}" variant="ghost">Effacer les filtres</x-admin.button>
+                        <x-admin.button href="{{ route('admin:diagnostic.index', ['etape' => $step['key']]) }}" variant="ghost">Effacer les filtres</x-admin.button>
                     @endif
                 </div>
             </form>
         </section>
 
-        <x-diagnostic.board :tickets="$tickets" :tabs="$tabs" technician="column" />
+        <x-diagnostic.board :steps="$steps" :step="$step" :tickets="$tickets" technician="column" :filtered="$hasFilters" />
     </div>
 @endsection

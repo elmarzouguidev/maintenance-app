@@ -11,6 +11,9 @@ use App\Http\Requests\Application\Ticket\EstimateResponseRequest;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Repositories\Client\ClientInterface;
+use App\Support\DiagnosticBoard;
+use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
 
@@ -22,51 +25,62 @@ class DiagnostiqueController extends Controller
      * (diagnostic.browse). Work permissions are read with checkPermissionTo so that a SuperAdmin
      * gets the admin view, as before.
      */
-    public function index()
+    public function index(): View
     {
         $user = auth()->user();
 
         if ($user->checkPermissionTo('diagnostic.manage_assigned')) {
-            $tickets = Ticket::whereNotNull('user_id')->with('client:id,entreprise')->get()->groupByStatusSuperTechnicien();
-
-            return view('theme.pages.Diagnostic.index', compact('tickets'));
+            return $this->board('theme.pages.Diagnostic.index', Ticket::query()->whereNotNull('user_id'), DiagnosticBoard::technicianSteps());
         }
 
         if ($user->checkPermissionTo('diagnostic.assigned.browse')) {
-            $tickets = $user->tickets()->with('client:id,entreprise')->get()->groupByStatus();
-
-            return view('theme.pages.Diagnostic.index', compact('tickets'));
+            return $this->board('theme.pages.Diagnostic.index', $user->tickets()->getQuery(), DiagnosticBoard::technicianSteps());
         }
 
         if ($user->can('diagnostic.browse')) {
-            if (request()->has('appFilter') && request()->filled('appFilter')) {
-                $tickets = QueryBuilder::for(Ticket::class)
-                    ->allowedFilters(
-                        AllowedFilter::scope('GetClient', 'filters_client'),
-                        AllowedFilter::scope('GetEtat', 'filters_etat'),
-                        AllowedFilter::scope('GetTechnicien', 'filters_technicien'),
-                        AllowedFilter::scope('DateBetween', 'filters_date'),
-                    )
-                    ->whereIn('status', [Status::EN_ATTENTE_DE_DEVIS, Status::RETOUR_NON_REPARABLE, Status::EN_ATTENTE_DE_BON_DE_COMMAND])
-                    ->whereIn('etat', [Etat::REPARABLE, Etat::NON_REPARABLE])
-                    ->whereNotNull('user_id')
-                    ->with('technicien:id,nom,prenom', 'client:id,entreprise')
-                    ->get()->groupByReparEtat();
-            } else {
-                $tickets = Ticket::whereIn('status', [Status::EN_ATTENTE_DE_DEVIS, Status::RETOUR_NON_REPARABLE, Status::EN_ATTENTE_DE_BON_DE_COMMAND])
-                    ->whereIn('etat', [Etat::REPARABLE, Etat::NON_REPARABLE])
-                    ->whereNotNull('user_id')
-                    ->with('technicien:id,nom,prenom', 'client:id,entreprise')
-                    ->get()->groupByReparEtat();
-            }
+            $tickets = QueryBuilder::for(Ticket::query()->whereIn('etat', [Etat::REPARABLE, Etat::NON_REPARABLE])->whereNotNull('user_id'))
+                ->allowedFilters(
+                    AllowedFilter::scope('GetClient', 'filters_client'),
+                    AllowedFilter::scope('GetEtat', 'filters_etat'),
+                    AllowedFilter::scope('GetTechnicien', 'filters_technicien'),
+                    AllowedFilter::scope('DateBetween', 'filters_date'),
+                )
+                ->getEloquentBuilder();
 
-            $clients = app(ClientInterface::class)->getClients(['id', 'uuid', 'entreprise', 'contact']);
-            $techniciens = User::permission('ticket.work')->select(['id', 'uuid', 'nom', 'prenom'])->where('active', true)->get();
-
-            return view('theme.pages.Diagnostic.__admin.index', compact('tickets', 'clients', 'techniciens'));
+            return $this->board('theme.pages.Diagnostic.__admin.index', $tickets, DiagnosticBoard::adminSteps(), [
+                'clients' => app(ClientInterface::class)->getClients(['id', 'uuid', 'entreprise', 'contact']),
+                'techniciens' => User::permission('ticket.work')->select(['id', 'uuid', 'nom', 'prenom'])->where('active', true)->get(),
+            ]);
         }
 
         abort(403);
+    }
+
+    /**
+     * The board for $tickets: the count of every step, and the selected step's tickets
+     * (?etape=, else the first step with tickets), paginated.
+     *
+     * @param  Builder<Ticket>  $tickets
+     * @param  list<array{key: string, phase: ?string, label: string, status: int, icon: string, variant: string, url: string, action: ?string, newestFirst: bool}>  $steps
+     * @param  array<string, mixed>  $data
+     */
+    private function board(string $view, Builder $tickets, array $steps, array $data = []): View
+    {
+        $counts = (clone $tickets)->toBase()->selectRaw('status, count(*) as aggregate')->groupBy('status')->pluck('aggregate', 'status');
+        $steps = collect($steps)->map(fn (array $step): array => [...$step, 'count' => (int) ($counts[$step['status']] ?? 0)]);
+        $step = $steps->firstWhere('key', request()->query('etape'))
+            ?? $steps->first(fn (array $step): bool => $step['count'] > 0)
+            ?? $steps->first();
+        $direction = $step['newestFirst'] ? 'desc' : 'asc';
+
+        return view($view, [...$data, 'steps' => $steps->all(), 'step' => $step, 'tickets' => $tickets
+            ->where('status', $step['status'])
+            ->with('client:id,entreprise', 'technicien:id,nom,prenom')
+            ->orderBy('created_at', $direction)
+            ->orderBy('id', $direction)
+            ->paginate(DiagnosticBoard::TICKETS_PER_PAGE)
+            ->withQueryString(),
+        ]);
     }
 
     public function diagnose(Ticket $ticket)

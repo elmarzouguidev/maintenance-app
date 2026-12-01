@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Collections\Ticket\TicketCollection;
 use App\Constants\Etat;
 use App\Constants\Status as TicketStatus;
 use App\Models\Finance\Estimate;
@@ -324,11 +323,6 @@ class Ticket extends Model implements HasMedia
             // ->optimize()
             ->nonOptimized() // for shared hosts
             ->nonQueued(); // for shared hosts
-    }
-
-    public function newCollection(array $models = [])
-    {
-        return new TicketCollection($models);
     }
 
     public function getAllPhotosAttribute()

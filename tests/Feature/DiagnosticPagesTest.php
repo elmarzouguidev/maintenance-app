@@ -9,7 +9,8 @@ use Spatie\Permission\Models\Role;
 
 /*
  * K2: the diagnostic boards (theme/pages/Diagnostic) on the UI kit layout, without jQuery,
- * Select2, Bootstrap tabs or DataTables. Tickets come from insertTicket() (TicketPagesTest).
+ * Select2, Bootstrap tabs or DataTables; one step at a time, paginated. Tickets come from
+ * insertTicket() (tests/Pest.php).
  */
 
 uses(RefreshDatabase::class);
@@ -22,7 +23,7 @@ beforeEach(function () {
     $this->client = Client::factory()->create(['entreprise' => 'Atlas Services'])->refresh();
 });
 
-it('shows the admins the diagnosed tickets by step and filters them by state', function () {
+it('shows the admins the diagnosed tickets one step at a time and filters them by state', function () {
     $admin = User::factory()->create();
     $admin->assignRole(Role::findOrCreate('SuperAdmin', 'admin'));
     insertTicket($this->client->id, '1042', ['etat' => Etat::REPARABLE, 'status' => Status::EN_ATTENTE_DE_DEVIS, 'user_id' => $this->technician->id]);
@@ -32,29 +33,65 @@ it('shows the admins the diagnosed tickets by step and filters them by state', f
         ->get(route('admin:diagnostic.index'))
         ->assertOk()
         ->assertSee('<title>Diagnostics - CASAMAINTENANCE</title>', false)
-        ->assertSee('En attente de devis')
-        ->assertSee('1042')
-        ->assertSee('1043')
+        ->assertSee('href="'.route('admin:diagnostic.index', ['etape' => 'non-reparables']).'"', false)
+        ->assertSee('>1042<', false)
+        ->assertDontSee('>1043<', false)
         ->assertSee('Youssef')
         ->assertDontSee('select2(', false);
 
     $this->actingAs($admin)
-        ->get(route('admin:diagnostic.index', ['appFilter' => ['GetEtat' => Etat::REPARABLE]]))
+        ->get(route('admin:diagnostic.index', ['etape' => 'non-reparables']))
         ->assertOk()
-        ->assertSee('>1042<', false)
+        ->assertSee('>1043<', false)
+        ->assertDontSee('>1042<', false);
+
+    $this->actingAs($admin)
+        ->get(route('admin:diagnostic.index', ['etape' => 'non-reparables', 'appFilter' => ['GetEtat' => Etat::REPARABLE]]))
+        ->assertOk()
+        ->assertSee('Aucun résultat')
         ->assertDontSee('>1043<', false);
 });
 
-it('shows a technician their own tickets by step', function () {
+it('shows a technician the count of their own tickets at each step and opens the first step with tickets', function () {
+    $colleague = User::factory()->create();
     insertTicket($this->client->id, '1042', ['etat' => Etat::NON_DIAGNOSTIQUER, 'status' => Status::EN_COURS_DE_DIAGNOSTIC, 'user_id' => $this->technician->id]);
     $ticket = insertTicket($this->client->id, '1044', ['etat' => Etat::REPARABLE, 'status' => Status::A_REPARER, 'user_id' => $this->technician->id]);
+    insertTicket($this->client->id, '1045', ['etat' => Etat::REPARABLE, 'status' => Status::A_REPARER, 'user_id' => $colleague->id]);
 
     $this->actingAs($this->technician)
         ->get(route('admin:diagnostic.index'))
         ->assertOk()
-        ->assertSeeText('Diagnostics ouverts (1)')
-        ->assertSeeText('À réparer (1)')
-        ->assertSee('href="'.$ticket->repear_url.'"', false);
+        ->assertViewHas('steps', fn (array $steps): bool => collect($steps)->pluck('count', 'key')->only(['en-diagnostic', 'a-reparer'])->all() === ['en-diagnostic' => 1, 'a-reparer' => 1])
+        ->assertSee('>1042<', false)
+        ->assertDontSee('>1044<', false);
+
+    $this->actingAs($this->technician)
+        ->get(route('admin:diagnostic.index', ['etape' => 'a-reparer']))
+        ->assertOk()
+        ->assertSee('href="'.$ticket->repear_url.'"', false)
+        ->assertDontSee('>1045<', false);
+});
+
+it('lists a work step 30 tickets per page, the ticket waiting the longest first', function () {
+    foreach (range(1, 31) as $day) {
+        insertTicket($this->client->id, (string) (2000 + $day), ['etat' => Etat::REPARABLE, 'status' => Status::A_REPARER, 'user_id' => $this->technician->id, 'created_at' => now()->subDays($day)]);
+    }
+
+    $this->actingAs($this->technician)
+        ->get(route('admin:diagnostic.index', ['etape' => 'a-reparer']))
+        ->assertOk()
+        ->assertViewHas('tickets', fn ($tickets): bool => $tickets->count() === 30 && $tickets->total() === 31 && $tickets->first()->code === '2031')
+        ->assertSee('etape=a-reparer&amp;page=2', false);
+});
+
+it('lists the repaired tickets newest first', function () {
+    insertTicket($this->client->id, '1042', ['etat' => Etat::REPARABLE, 'status' => Status::PRET_A_ETRE_LIVRE, 'user_id' => $this->technician->id, 'created_at' => now()->subDays(9)]);
+    insertTicket($this->client->id, '1043', ['etat' => Etat::REPARABLE, 'status' => Status::PRET_A_ETRE_LIVRE, 'user_id' => $this->technician->id, 'created_at' => now()->subDay()]);
+
+    $this->actingAs($this->technician)
+        ->get(route('admin:diagnostic.index', ['etape' => 'repares']))
+        ->assertOk()
+        ->assertSeeInOrder(['>1043<', '>1042<'], false);
 });
 
 it('lets the technician write the repair report and close the repair', function () {
