@@ -2,7 +2,10 @@
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Permission;
 
 /*
@@ -64,6 +67,21 @@ it('shows the company tab with the logo field to a user with companies.edit', fu
         ->assertSee('Sections des paramètres')
         ->assertSee('action="'.route('admin:profile.settings.update.company').'"', false)
         ->assertSee('type="file" name="logo"', false);
+});
+
+it('saves a new company logo and updates the existing setting (BL-63)', function () {
+    Storage::fake('public');
+
+    $this->actingAs(profileUser(['companies.edit']))
+        ->post(route('admin:profile.settings.update.company'), ['logo' => UploadedFile::fake()->image('logo.png', 200, 80)])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $rows = DB::table('settings')->where(['group' => 'general', 'name' => 'logo'])->get();
+    expect($rows)->toHaveCount(1);
+    $logo = json_decode($rows->first()->payload);
+    expect($logo)->toStartWith('company/');
+    Storage::disk('public')->assertExists($logo);
 });
 
 it('updates the user\'s information', function () {
