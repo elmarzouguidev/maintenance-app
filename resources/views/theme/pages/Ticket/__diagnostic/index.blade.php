@@ -29,7 +29,7 @@
         };
     @endphp
 
-    <div class="mx-auto w-full max-w-5xl space-y-6">
+    <div class="mx-auto w-full max-w-7xl space-y-6">
         <x-admin.page-header :title="'Traitement du ticket '.$ticket->code" :eyebrow="optional($ticket->client)->entreprise"
             :breadcrumbs="[['label' => 'Tickets', 'href' => route('admin:tickets.list')], ['label' => $ticket->code, 'href' => $ticket->url], ['label' => 'Traitement']]">
             <x-slot:actions>

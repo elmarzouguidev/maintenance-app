@@ -9,7 +9,7 @@
 @section('content')
     @php($status = \App\Constants\InvoiceStatus::tryFrom((string) $invoice->status))
 
-    <div class="mx-auto w-full max-w-5xl space-y-6">
+    <div class="mx-auto w-full max-w-7xl space-y-6">
         <x-admin.page-header :title="'Facture '.$invoice->full_number" :eyebrow="optional($invoice->company)->name"
             :breadcrumbs="[['label' => __('navbar.invoices'), 'href' => route('commercial:invoices.index')], ['label' => $invoice->full_number]]">
             <x-slot:actions>

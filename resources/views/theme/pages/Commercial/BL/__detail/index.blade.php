@@ -8,7 +8,7 @@
 @section('title', 'Bon de livraison '.$command->full_number)
 
 @section('content')
-    <div class="mx-auto w-full max-w-5xl space-y-6">
+    <div class="mx-auto w-full max-w-7xl space-y-6">
         <x-admin.page-header :title="'Bon de livraison '.$command->full_number" :eyebrow="optional($command->company)->name"
             :breadcrumbs="[['label' => 'Bons de livraison', 'href' => route('commercial:blivraison.index')], ['label' => $command->full_number]]">
             <x-slot:actions>

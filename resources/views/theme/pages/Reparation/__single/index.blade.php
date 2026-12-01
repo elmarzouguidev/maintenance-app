@@ -15,7 +15,7 @@
         $photo = $ticket->getFirstMediaUrl('tickets-images');
     @endphp
 
-    <div class="mx-auto w-full max-w-5xl space-y-6">
+    <div class="mx-auto w-full max-w-7xl space-y-6">
         <x-admin.page-header :title="'Réparation du ticket '.$ticket->code" :eyebrow="optional($ticket->client)->entreprise"
             :breadcrumbs="[['label' => 'Diagnostics', 'href' => route('admin:diagnostic.index')], ['label' => $ticket->code, 'href' => $ticket->url], ['label' => 'Réparation']]">
             <x-slot:actions>

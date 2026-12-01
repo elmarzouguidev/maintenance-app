@@ -8,7 +8,7 @@
 @section('content')
     @php($status = \App\Constants\EstimateStatus::tryFrom((int) $estimate->status))
 
-    <div class="mx-auto w-full max-w-5xl space-y-6">
+    <div class="mx-auto w-full max-w-7xl space-y-6">
         <x-admin.page-header :title="'Devis '.$estimate->full_number" :eyebrow="optional($estimate->company)->name"
             :breadcrumbs="[['label' => __('navbar.estimates'), 'href' => route('commercial:estimates.index')], ['label' => $estimate->full_number]]">
             <x-slot:actions>
