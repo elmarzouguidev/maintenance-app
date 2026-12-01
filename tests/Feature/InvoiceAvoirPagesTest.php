@@ -123,3 +123,13 @@ it('renders the credit note overview', function () {
         ->assertSee('Remboursement')
         ->assertSee('<dialog id="print-avoir"', false);
 });
+
+it('serves the credit note PDF with and without the letterhead', function () {
+    $avoir = makeAvoir($this->companyId, $this->client->id, $this->invoiceId, '00003', [['designation' => 'Automate Siemens S7-1200', 'quantity' => 1, 'prix_unitaire' => 3000, 'montant_ht' => 3000]]);
+
+    foreach ([1, 0] as $hasHeader) {
+        $this->get(route('public.show.invoice.avoir', [$avoir->uuid, 'has_header' => $hasHeader]))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+    }
+});

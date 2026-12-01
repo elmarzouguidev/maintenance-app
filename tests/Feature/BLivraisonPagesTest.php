@@ -140,3 +140,13 @@ it('lets a user with the delivery note permissions create and edit them, not onl
         ->delete(route('commercial:blivraison.delete', ['commandId' => $note->uuid]))
         ->assertForbidden();
 });
+
+it('serves the delivery note PDF with and without the letterhead', function () {
+    $note = makeBLivraison($this->companyId, $this->client->id, '00003', [['designation' => 'Automate Siemens S7-1200', 'quantity' => 1, 'prix_unitaire' => 3000, 'montant_ht' => 3000]]);
+
+    foreach ([1, 0] as $hasHeader) {
+        $this->get(route('public.show.bl', [$note->uuid, 'has_header' => $hasHeader]))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+    }
+});

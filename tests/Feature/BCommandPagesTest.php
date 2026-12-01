@@ -125,3 +125,13 @@ it('renders the purchase order overview', function () {
         ->assertSee('Pièces Atlas')
         ->assertSee('<dialog id="print-bc"', false);
 });
+
+it('serves the purchase order PDF with and without the letterhead', function () {
+    $command = makeBCommand($this->companyId, $this->providerId, '00003', [['designation' => 'Automate Siemens S7-1200', 'quantity' => 1, 'prix_unitaire' => 3000, 'montant_ht' => 3000]]);
+
+    foreach ([1, 0] as $hasHeader) {
+        $this->get(route('public.show.bcommand', [$command->uuid, 'has_header' => $hasHeader]))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+    }
+});

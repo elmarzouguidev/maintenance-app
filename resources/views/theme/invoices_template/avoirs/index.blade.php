@@ -1,265 +1,30 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1"/>
-    <title>{{ optional($invoice->client)->entreprise }} - {{ $invoice->invoice_date }}</title>
-    @php($hasHeader = $hasHeader ?? false)
-    <style>
-        body {
-            font-family: 'Helvetica Neue', 'Helvetica', Helvetica, Arial, sans-serif;
-            text-align: center;
-            color: #000;
-            -webkit-print-color-adjust: exact;
-        }
-
-        body h1 {
-            font-weight: 300;
-            margin-bottom: 0px;
-            padding-bottom: 0px;
-            color: #000;
-        }
-
-        body h3 {
-            font-weight: 300;
-            margin-top: 5px;
-            margin-bottom: 5px;
-            font-style: italic;
-            color: #000;
-        }
-
-        body a {
-            color: #06f;
-        }
-
-        .invoice-box {
-            max-width: 900px;
-            @if (!$hasHeader)
-             margin-top: 30%;
-            @else 
-             margin: auto;
-            @endif
-            padding: 2px;
-            border: 1px solid #eee;
-            box-shadow: 0 0 10px rgba(0, 0, 0, 0.15);
-            font-size: 17px;
-            line-height: 24px;
-            font-family: 'Helvetica Neue', 'Helvetica', Helvetica, Arial, sans-serif;
-            color: #000;
-        }
-
-        .invoice-box table {
-            width: 100%;
-            line-height: inherit;
-            text-align: left;
-            border-collapse: collapse;
-        }
-
-        .invoice-box table td {
-            padding: 5px;
-            vertical-align: top;
-        }
-
-        .invoice-box table tr td:nth-child(2) {
-            text-align: start;
-          
-        }
-
-        .invoice-box table tr td:nth-child(3) {
-            text-align: start;
-        }
-
-        .invoice-box table tr td:nth-child(4) {
-            text-align: right;
-        }
-
-        .invoice-box table tr.top table td {
-            padding-bottom: 10px;
-        }
-
-        .invoice-box table tr.top table td.title {
-            font-size: 45px;
-            line-height: 45px;
-            color: #000;
-        }
-
-        .invoice-box table tr.information table td {
-            padding-bottom: 40px;
-        }
-
-        .invoice-box table tr.heading td {
-            background: #eee;
-            border-bottom: 2px solid #ddd;
-            font-weight: bold;
-        }
-
-        .invoice-box table tr.heading-price td {
-            background: #eee;
-            /*border-bottom: 2px solid #325288;*/
-            font-weight: bold;
-            text-align: right;
-        }
-
-        .invoice-box table tr.details td {
-            padding-bottom: 10px;
-        }
-
-        .invoice-box table tr.item td {
-            border-bottom: 1px solid #eee;
-            font-size: 13px !important;
-        }
-
-        .invoice-box table tr.item.last td {
-            border-bottom: none;
-        }
-
-        .invoice-box table tr.total td:nth-child(2) {
-            border-top: 2px solid #eee;
-            font-weight: bold;
-        }
-
-        .invoice-box table tr.total td:nth-child(3) {
-            border-top: 2px solid #eee;
-            font-weight: bold;
-        }
-
-        .bott {
-            height: 0px;
-            width: 200px;
-            border-bottom: solid #1572A1 20px;
-        }
-
-        @media only screen and (max-width: 600px) {
-            .invoice-box table tr.top table td {
-                width: 100%;
-                display: block;
-                text-align: center;
-            }
-
-            .invoice-box table tr.information table td {
-                width: 100%;
-                display: block;
-                text-align: center;
-            }
-        }
-
-    </style>
-</head>
-
-<body>
-@include('theme.pdf.partials.footer', ['company' => $invoice->company, 'hasHeader' => $hasHeader])
-
-@if ($hasHeader && filled($companyLogo))
-    <div class="invoice-logo" style="margin-top: -50px; margin-bottom:50px">
-        <table>
-            <tr>
-                <td style="text-align: center;">
-                    <img src="{{ $companyLogo }}" style="width: 100%;" />
-                </td>
-            </tr>
-        </table>
-    </div>
-@endif
-
-<div class="invoice-box">
-    <table class="document-information">
-        <tr class="information">
-            <td colspan="4">
-                <table>
-                    <tr>
-                        <td style="width: 30% ;">
-                            <strong>AVOIR N° : {{ $invoice->code }}</strong><br/>
-                             Date : {{ $invoice->invoice_date->format('d-m-Y') }}<br/>
-
-                             FACTURE N° : {{ $invoice->invoice_number }}
-                        </td>
-                        <td style="width: 30% ;">
-                        </td>
-                        <td style="width: 30% ;">
-                            <strong> {{ optional($invoice->client)->entreprise }}</strong> <br/>
-                            {{ optional($invoice->client)->addresse }} <br/>
-                            ICE : {{ optional($invoice->client)->ice }}<br/>
-
-                        </td>
-                    </tr>
-                </table>
-            </td>
-        </tr>
-        <tr class="heading">
-            <td colspan="4">Mode  de réglement</td>
-
-        </tr>
-
-        <tr class="details">
-            <td colspan="4">{{ $invoice->payment_mode}}</td>
-
-        </tr>
-        {{--<tr class="heading">
-            <td colspan="4">Réferences client</td>
-
-        </tr>
-        <tr class="details">
-            <td colspan="4">
-                BL : {{ $invoice->bl_code }} &nbsp;&nbsp;&nbsp;&nbsp;
-
-                BC : {{ $invoice->bc_code }}
-            </td>
-        </tr>--}}
-
-    </table>
-
-    <table class="invoice-items">
-        <thead>
-            <tr class="heading">
-                <td>Désignation</td>
-                <td>Qté</td>
-                <td>P.U HT</td>
-                <td>Montant HT</td>
-            </tr>
-        </thead>
-        <tbody>
-
-        @foreach ($invoice->articles as $article)
-
-            <tr class="item {{ $loop->last ? 'last' : '' }}">
-                <td style="width: 55% ;">
-                    <strong>
-                        {!! sanitize_html($article->designation) !!}
-                    </strong>
-                    <br>
-                    {!! sanitize_html($article->description) !!}
-                </td>
-                <td>{{ $article->quantity }}</td>
-                <td>{{ $article->formated_prix_unitaire }} DH</td>
-                <td>{{ $article->formated_montant_ht }} DH</td>
-            </tr>
-        @endforeach
-        </tbody>
-    </table>
-
-    <table class="pricer" style="page-break-inside: avoid;">
-        <tbody>
-            <tr class="heading-price lefter">
-                <td colspan="4">Montant HT : {{ $invoice->formated_price_ht }} DH</td>
-            </tr>
-            <tr class="heading-price lefter">
-                <td colspan="4">TVA 20% : {{ $invoice->formated_total_tva }} DH</td>
-            </tr>
-            <tr class="heading-price lefter">
-                <td colspan="4">Montant TTC : {{ $invoice->formated_price_total }} DH</td>
-            </tr>
-        </tbody>
-    </table>
-</div>
-
-
-@if(isset($invoice->condition_general) && $invoice->condition_general != null)
-<div style="text-align: left;font-size: 12px;color:black">
-    <p>Condition général</p>
-    <p>{!! sanitize_html($invoice->condition_general) !!}</p>
-</div>
-@endif
-
-</body>
-
-</html>
+{{--
+    Credit note PDF: public.show.invoice.avoir (?has_header=1|0), invoices.pdf.build.avoir and the
+    e-mailed credit note. Layout in theme/pdf/document (logo block unchanged).
+--}}
+@php
+    $hasHeader ??= true;
+    $client = $invoice->client;
+@endphp
+@include('theme.pdf.document', ['document' => [
+    'type' => 'AVOIR',
+    'number' => $invoice->code,
+    'title' => 'Avoir '.$invoice->code,
+    'continuation' => 'Avoir N° '.$invoice->code,
+    'dates' => [['Date de l’avoir', $invoice->invoice_date?->format('d/m/Y')]],
+    'details' => [
+        ['Facture concernée', $invoice->invoice?->full_number ?? $invoice->invoice_number],
+        ['Mode de règlement', $invoice->payment_mode],
+        ['Bon de commande', $invoice->bc_code],
+        ['Bon de livraison', $invoice->bl_code],
+    ],
+    'party' => ['title' => 'Client', 'name' => optional($client)->entreprise, 'lines' => [optional($client)->addresse], 'ice' => optional($client)->ice],
+    'articles' => $invoice->articles,
+    'totals' => [['Total HT', $invoice->formated_price_ht.' DH'], ['TVA 20 %', $invoice->formated_total_tva.' DH']],
+    'grandTotal' => ['Total TTC', $invoice->formated_price_total.' DH'],
+    'words' => ['Arrêté le présent avoir à la somme de', $invoice->price_total],
+    'conditions' => $invoice->condition_general,
+    'company' => $invoice->company,
+    'companyLogo' => $companyLogo ?? null,
+    'hasHeader' => $hasHeader,
+]])
