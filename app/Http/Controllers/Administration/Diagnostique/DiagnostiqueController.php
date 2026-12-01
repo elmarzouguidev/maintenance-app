@@ -12,6 +12,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Repositories\Client\ClientInterface;
 use App\Support\DiagnosticBoard;
+use App\Support\TicketBoard;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -57,9 +58,8 @@ class DiagnostiqueController extends Controller
     }
 
     /**
-     * The board for $tickets, narrowed by the search (?q=: number, device, reference or client,
-     * Ticket::scopeSearch): the count of every step, and the selected step's tickets (?etape=,
-     * else the first step with tickets), paginated.
+     * The board for $tickets (App\Support\TicketBoard: search, step counts, selected step) and
+     * the selected step's tickets, paginated.
      *
      * @param  Builder<Ticket>  $tickets
      * @param  list<array{key: string, phase: ?string, label: string, status: int, icon: string, variant: string, url: string, action: ?string, newestFirst: bool}>  $steps
@@ -67,16 +67,11 @@ class DiagnostiqueController extends Controller
      */
     private function board(string $view, Builder $tickets, array $steps, array $data = []): View
     {
-        $search = is_string($query = request()->query('q')) ? trim($query) : '';
-        $tickets->search($search);
-        $counts = (clone $tickets)->toBase()->selectRaw('status, count(*) as aggregate')->groupBy('status')->pluck('aggregate', 'status');
-        $steps = collect($steps)->map(fn (array $step): array => [...$step, 'count' => (int) ($counts[$step['status']] ?? 0)]);
-        $step = $steps->firstWhere('key', request()->query('etape'))
-            ?? $steps->first(fn (array $step): bool => $step['count'] > 0)
-            ?? $steps->first();
+        $board = TicketBoard::resolve($tickets, $steps);
+        $step = $board['step'];
         $direction = $step['newestFirst'] ? 'desc' : 'asc';
 
-        return view($view, [...$data, 'search' => $search, 'steps' => $steps->all(), 'step' => $step, 'tickets' => $tickets
+        return view($view, [...$data, ...$board, 'tickets' => $tickets
             ->where('status', $step['status'])
             ->with('client:id,entreprise', 'technicien:id,nom,prenom')
             ->orderBy('created_at', $direction)

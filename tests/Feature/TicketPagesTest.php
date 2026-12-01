@@ -242,6 +242,42 @@ it('lets an admin release a ready ticket and the reception confirm its delivery'
         ->and($ticket->delivery()->count())->toBe(1);
 });
 
+it('lists the tickets to deliver one step at a time with the count of every step', function () {
+    insertTicket($this->client->id, '1042', ['etat' => Etat::REPARABLE, 'status' => Status::PRET_A_ETRE_LIVRE]);
+    insertTicket($this->client->id, '1043', ['etat' => Etat::NON_REPARABLE, 'status' => Status::RETOUR_NON_REPARABLE]);
+
+    $this->get(route('admin:tickets.livrable'))
+        ->assertOk()
+        ->assertViewHas('steps', fn (array $steps): bool => collect($steps)->pluck('count', 'key')->all() === ['repares' => 1, 'non-reparables' => 1, 'devis-refuses' => 0])
+        ->assertSee('>1042<', false)
+        ->assertDontSee('>1043<', false);
+
+    $this->get(route('admin:tickets.livrable', ['etape' => 'non-reparables']))
+        ->assertOk()
+        ->assertSee('>1043<', false)
+        ->assertDontSee('>1042<', false);
+});
+
+it('shows the reception the released tickets to deliver, and any ticket it searches for', function () {
+    $reception = User::factory()->create();
+    $reception->assignRole(Role::findOrCreate('Reception', 'admin'));
+    insertTicket($this->client->id, '1042', ['etat' => Etat::REPARABLE, 'status' => Status::PRET_A_ETRE_LIVRE, 'article_reference' => 'SN-55120']);
+    insertTicket($this->client->id, '1043', ['etat' => Etat::REPARABLE, 'status' => Status::PRET_A_ETRE_LIVRE, 'livrable' => true]);
+
+    $this->actingAs($reception)
+        ->get(route('admin:tickets.livrable'))
+        ->assertOk()
+        ->assertSee('>1043<', false)
+        ->assertDontSee('>1042<', false);
+
+    $this->actingAs($reception)
+        ->get(route('admin:tickets.livrable', ['q' => 'SN-551']))
+        ->assertOk()
+        ->assertSee('>1042<', false)
+        ->assertDontSee('>1043<', false)
+        ->assertSee('En attente d’autorisation');
+});
+
 it('lists the delivered tickets to invoice with a link to the invoice form', function () {
     $ticket = insertTicket($this->client->id, '1042', ['etat' => Etat::REPARABLE, 'status' => Status::LIVRE, 'can_invoiced' => true]);
 

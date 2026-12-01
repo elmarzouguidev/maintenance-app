@@ -1,35 +1,18 @@
 {{--
-    Diagnostic board: the steps of App\Support\DiagnosticBoard as kit filter cards (stats cards
-    with href) grouped by phase, then the selected step's tickets, paginated on the server. Step
-    links keep the filters and go back to page 1. $technician: "column" shows the technician,
+    Diagnostic board: the steps of App\Support\DiagnosticBoard (x-tickets.step-cards), then the
+    selected step's tickets, paginated on the server. $technician: "column" shows the technician,
     "me" also writes "Moi" for the current user's tickets. $filtered: a search or filters are
     applied (the empty state then offers to show everything).
 --}}
 @props(['steps', 'step', 'tickets', 'technician' => null, 'filtered' => false])
 
 @php
-    $keptQuery = request()->except('page', 'etape');
-    $phases = collect($steps)->groupBy(fn (array $item): string => (string) $item['phase']);
     $headers = array_merge(['Ticket', 'Appareil'], $technician ? ['Technicien'] : [], ['Entrée', '']);
     $total = $tickets->total();
 @endphp
 
 <div class="space-y-6">
-    <nav aria-label="Étapes" class="space-y-5">
-        @foreach ($phases as $phase => $phaseSteps)
-            <div class="space-y-3">
-                @if ($phase !== '')
-                    <h2 class="admin-section-title">{{ $phase }}</h2>
-                @endif
-                <x-admin.stats-grid>
-                    @foreach ($phaseSteps as $item)
-                        <x-admin.stats-card :title="$item['label']" :value="$item['count']" :icon="$item['icon']" :variant="$item['variant']"
-                            href="{{ route('admin:diagnostic.index', [...$keptQuery, 'etape' => $item['key']]) }}" :selected="$item['key'] === $step['key']" />
-                    @endforeach
-                </x-admin.stats-grid>
-            </div>
-        @endforeach
-    </nav>
+    <x-tickets.step-cards :steps="$steps" :step="$step" route="admin:diagnostic.index" />
 
     <section aria-labelledby="diagnostic-step-title" class="space-y-4">
         <div class="flex flex-wrap items-baseline justify-between gap-2">

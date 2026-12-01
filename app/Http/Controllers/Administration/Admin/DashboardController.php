@@ -14,6 +14,10 @@ use App\Models\Finance\Invoice;
 use App\Models\Ticket;
 use App\Models\Utilities\Delivery;
 use App\Repositories\Client\ClientInterface;
+use App\Support\DeliveryBoard;
+use App\Support\TicketBoard;
+use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -270,45 +274,46 @@ class DashboardController extends Controller
     }
 
     /**
-     * Tickets ready to leave (repaired, not repairable or estimate refused): every one with
-     * ticket.delivery.browse_all, only those an admin released (livrable) with
-     * ticket.delivery.browse unless filtering, as before; no access without either.
+     * Tickets ready to leave, one step at a time (App\Support\DeliveryBoard: repaired, not
+     * repairable, estimate refused), with the count of every step, the search and the filters,
+     * newest first, paginated. Every one with ticket.delivery.browse_all; with
+     * ticket.delivery.browse only those an admin released (livrable), unless searching or
+     * filtering, as before; no access without either.
      */
-    public function ticketLivrable()
+    public function ticketLivrable(): View
     {
         $user = auth()->user();
         abort_unless($user->can('ticket.delivery.browse') || $user->can('ticket.delivery.browse_all'), 403);
-        $filtered = request()->has('appFilter') && request()->filled('appFilter');
+        $narrowed = (request()->has('appFilter') && request()->filled('appFilter')) || TicketBoard::search() !== '';
 
-        $query = $filtered
-            ? QueryBuilder::for(Ticket::class)
-                ->allowedFilters(
-                    AllowedFilter::scope('GetStartDate', 'filters_start_date'),
-                    AllowedFilter::scope('GetEndDate', 'filters_end_date'),
-                    AllowedFilter::scope('GetStatus', 'filters_status'),
-                    AllowedFilter::scope('GetClient', 'filters_client'),
-                    AllowedFilter::scope('GetEtat', 'filters_etat'),
-                    AllowedFilter::scope('GetRetour', 'filters_retour'),
-                    AllowedFilter::scope('GetPeriod', 'filters_periods'),
-                )
-            : Ticket::query();
-
-        if (! $filtered && ! $user->can('ticket.delivery.browse_all')) {
-            $query->whereLivrable(true);
-        }
-
-        $tickets = $query
+        $tickets = QueryBuilder::for(Ticket::query()
             ->whereIn('etat', [Etat::REPARABLE, Etat::NON_REPARABLE])
-            ->whereIn('status', [Status::PRET_A_ETRE_LIVRE, Status::RETOUR_NON_REPARABLE, Status::RETOUR_DEVIS_NON_CONFIRME])
-            ->with(['client:id,entreprise', 'technicien:id,nom,prenom'])
-            ->withCount('delivery')
-            ->latest()
-            ->paginate(self::TICKETS_PER_PAGE)
-            ->withQueryString();
+            ->whereIn('status', array_column(DeliveryBoard::steps(), 'status'))
+            ->when(! $narrowed && ! $user->can('ticket.delivery.browse_all'), fn (Builder $query) => $query->where('livrable', true)))
+            ->allowedFilters(
+                AllowedFilter::scope('GetStartDate', 'filters_start_date'),
+                AllowedFilter::scope('GetEndDate', 'filters_end_date'),
+                AllowedFilter::scope('GetStatus', 'filters_status'),
+                AllowedFilter::scope('GetClient', 'filters_client'),
+                AllowedFilter::scope('GetEtat', 'filters_etat'),
+                AllowedFilter::scope('GetRetour', 'filters_retour'),
+                AllowedFilter::scope('GetPeriod', 'filters_periods'),
+            )
+            ->getEloquentBuilder();
 
-        $clients = app(ClientInterface::class)->select(['id', 'entreprise', 'uuid'])->get();
+        $board = TicketBoard::resolve($tickets, DeliveryBoard::steps());
 
-        return view('theme.pages.Ticket.__pret_livre.__datatable.index', compact('tickets', 'clients'));
+        return view('theme.pages.Ticket.__pret_livre.__datatable.index', [...$board,
+            'tickets' => $tickets
+                ->where('status', $board['step']['status'])
+                ->with(['client:id,entreprise', 'technicien:id,nom,prenom'])
+                ->withCount('delivery')
+                ->latest()
+                ->orderByDesc('id')
+                ->paginate(DeliveryBoard::TICKETS_PER_PAGE)
+                ->withQueryString(),
+            'clients' => app(ClientInterface::class)->select(['id', 'entreprise', 'uuid'])->get(),
+        ]);
     }
 
     public function confirmLivrable(TicketLivrableFormRequest $request)
