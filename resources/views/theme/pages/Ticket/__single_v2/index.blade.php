@@ -75,12 +75,10 @@
                         @endif
                     </dl>
                 </x-admin.detail-section>
-
-                @if ($seesReports)
-    
             </div>
 
-            <x-slot:aside>
+            @if ($seesReports)
+                <x-slot:aside>
                     <section aria-labelledby="ticket-documents-title" class="admin-card">
                         <div class="admin-card-header">
                             <h2 id="ticket-documents-title" class="admin-section-title">Documents</h2>

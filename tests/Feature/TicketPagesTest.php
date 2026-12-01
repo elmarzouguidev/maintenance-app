@@ -10,6 +10,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 /*
@@ -108,6 +109,20 @@ it('renders the ticket overview with its documents', function () {
         ->assertSee('Réparable')
         ->assertSee('href="'.route('admin:tickets.report.generate', $ticket->uuid).'"', false)
         ->assertDontSee('magnific-popup', false);
+});
+
+it('renders the ticket overview without the documents for a user who cannot read reports', function () {
+    $reader = User::factory()->create();
+    $reader->givePermissionTo(collect(['ticket.browse', 'ticket.read'])->map(fn (string $name) => Permission::findOrCreate($name, 'admin')));
+    $ticket = insertTicket($this->client->id, '1042');
+
+    $html = $this->actingAs($reader)->get($ticket->url)
+        ->assertOk()
+        ->assertSee('Imprimante laser')
+        ->assertDontSee('Rapport complet')
+        ->getContent();
+
+    expect(substr_count($html, '<div'))->toBe(substr_count($html, '</div>'));
 });
 
 it('renders the photos page with the upload form', function () {
