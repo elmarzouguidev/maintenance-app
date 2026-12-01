@@ -20,7 +20,7 @@ use Tests\TestCase;
 | can use helpers such as $this->blade(), $this->get() and withViewErrors().
 | Class-based PHPUnit tests are not affected. All tests run on the dedicated
 | MySQL database maintenanceapp_testing (phpunit.xml + .env.testing); the
-| suite refuses to start on any other database (tests/CreatesApplication.php).
+| suite refuses to start on any other database (Tests\TestCase::createApplication()).
 |
 */
 
