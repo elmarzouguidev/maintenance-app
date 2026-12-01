@@ -95,6 +95,20 @@ it('shows the validation error next to the field', function () {
         ->assertSee('id="ice-error"', false);
 });
 
+it('refuses an empty city or numbering field instead of failing (BL-74)', function () {
+    $company = makeCompany();
+
+    $this->from($company->edit_url)
+        ->post(route('commercial:companies.update', $company->uuid), [
+            'name' => 'CASA MAINTENANCE', 'addresse' => 'Casablanca', 'ice' => '001234567890123',
+            'city' => '', 'prefix_invoice' => '', 'invoice_start_number' => '',
+        ])
+        ->assertRedirect($company->edit_url)
+        ->assertSessionHasErrors(['city', 'prefix_invoice', 'invoice_start_number', 'prefix_estimate', 'blivraison_start_number']);
+
+    expect($company->fresh()->city)->toBe($company->city);
+});
+
 it('keeps the delete action as before: success message, company kept (BL-73)', function () {
     $company = makeCompany();
 
