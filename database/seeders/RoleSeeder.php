@@ -5,21 +5,14 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Role;
 
+/**
+ * SuperAdmin is the only role (permissions only since 2026-12-01: the others were removed by the
+ * move_role_permissions_to_users migration).
+ */
 class RoleSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     *
-     * @return void
-     */
     protected array $roles = [
-
         ['name' => 'SuperAdmin', 'guard_name' => 'admin'],
-        ['name' => 'Admin', 'guard_name' => 'admin'],
-        ['name' => 'Technicien', 'guard_name' => 'admin'],
-        ['name' => 'Reception', 'guard_name' => 'admin'],
-        ['name' => 'Developper', 'guard_name' => 'admin'],
-
     ];
 
     public function run()

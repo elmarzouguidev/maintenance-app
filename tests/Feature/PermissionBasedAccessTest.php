@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Notification;
 use Spatie\Permission\Models\Role;
 
 /*
- * Access comes from permissions, not role names (App\Support\RolePresets): these users have no
+ * Access comes from permissions, not role names: these users have no
  * role, only permissions, and get the access a role used to give.
  */
 
@@ -93,9 +93,9 @@ it('gates the deliveries by the delivery permissions', function () {
 
 it('lets only account.password.reset ask for a password reset link', function () {
     $technician = User::factory()->create(['email' => 'tech@casamaintenance.test']);
-    $technician->assignRole(Role::findOrCreate('Technicien', 'admin'));
+    $technician->givePermissionTo(technicianPermissions());
     $assistant = User::factory()->create(['email' => 'assistante@casamaintenance.test']);
-    $assistant->assignRole(Role::findOrCreate('ASSISTANTE DIRECTEUR', 'admin'));
+    $assistant->givePermissionTo(['diagnostic.browse', 'account.password.reset']);
 
     $refusal = "vous n'avez pas l'autorisation de résiliez votre mot de pass contacter l'administration en cas d'urgence";
 

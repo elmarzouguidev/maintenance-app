@@ -80,7 +80,7 @@ class User extends Authenticatable
 
     /**
      * Receives tickets to diagnose and repair (ticket.work). checkPermissionTo, not can(): a
-     * SuperAdmin passes every can() without being a technician (App\Support\RolePresets).
+     * SuperAdmin passes every can() without being a technician.
      */
     public function worksOnTickets(): bool
     {

@@ -61,7 +61,7 @@ class AdminNavigation
     {
         $deliversAll = $user->can('ticket.delivery.browse_all');
         $delivers = $deliversAll || $user->can('ticket.delivery.browse');
-        // Work permissions with checkPermissionTo: a SuperAdmin is not a technician (RolePresets).
+        // Work permissions with checkPermissionTo: a SuperAdmin is not a technician.
         $hasOwnDiagnostics = $user->checkPermissionTo('diagnostic.assigned.browse') || $user->checkPermissionTo('diagnostic.manage_assigned');
         $deliverableCount = $this->once(fn (): int => Ticket::query()->ticketsLivrable(! $deliversAll));
 

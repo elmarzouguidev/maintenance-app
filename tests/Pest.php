@@ -84,3 +84,28 @@ function userWithPermissions(array $permissions, array $attributes = []): User
 
     return $user->refresh();
 }
+
+/**
+ * What a technician may do, as the Technicien role gave it until 2026-12-01 (tests only: in the
+ * app, permissions are ticked one by one for each user).
+ *
+ * @return list<string>
+ */
+function technicianPermissions(): array
+{
+    return [
+        'ticket.work', 'ticket.browse', 'ticket.read',
+        'diagnostic.assigned.browse', 'diagnostic.edit', 'diagnostic.send_report',
+        'reparations.assigned.browse', 'reparations.edit', 'reparations.complete',
+    ];
+}
+
+/**
+ * What the reception desk may do, as the Reception role gave it until 2026-12-01 (tests only).
+ *
+ * @return list<string>
+ */
+function receptionPermissions(): array
+{
+    return ['ticket.photos.manage', 'ticket.delivery.browse', 'ticket.delivery.confirm'];
+}

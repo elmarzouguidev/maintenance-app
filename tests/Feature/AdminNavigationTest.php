@@ -54,7 +54,7 @@ function activeNavigationLabels(array $layout): array
     return collect($layout['navigation'])->flatMap(fn (array $group): array => $group['items'])->where('active', true)->pluck('label')->values()->all();
 }
 
-it('shows only the dashboard to a user without role or permission', function () {
+it('shows only the dashboard to a user without permission', function () {
     $layout = app(AdminNavigation::class)->forUser(navigationUser(), 'app/admin');
 
     expect(navigationLabels($layout))->toBe(['Tableau de bord'])
@@ -70,16 +70,19 @@ it('shows the commercial entries the user has a permission for, in their group',
         ->and(array_column($layout['navigation'][1]['items'], 'label'))->toBe(['Devis', 'Factures', 'Avoirs']);
 });
 
-it('shows the entries of the :dataset role', function (string $role, array $expectedLabels) {
-    $layout = app(AdminNavigation::class)->forUser(navigationUser([$role]), 'app/admin');
+it('shows the entries of a :dataset', function (array $permissions, array $expectedLabels) {
+    $layout = app(AdminNavigation::class)->forUser(navigationUser(permissions: $permissions), 'app/admin');
 
     expect(navigationLabels($layout))->toBe($expectedLabels);
 })->with([
-    'reception' => ['Reception', ['Tableau de bord', 'Prêt à la livraison']],
-    'admin' => ['Admin', ['Tableau de bord', 'Rapport clients', 'Livraison', 'Diagnostiques', 'Sociétés']],
-    'technician' => ['Technicien', ['Tableau de bord', 'Tickets', 'Mes diagnostiques']],
-    'assistant' => ['ASSISTANTE DIRECTEUR', ['Tableau de bord', 'Diagnostiques']],
-    'developer' => ['Developper', ['Tableau de bord']],
+    'receptionist' => [receptionPermissions(), ['Tableau de bord', 'Prêt à la livraison']],
+    'manager' => [
+        ['ticket.delivery.browse_all', 'ticket.delivery.admin_confirm', 'diagnostic.browse', 'diagnostic.confirm', 'dashboard.analytics.browse', 'report.read', 'report.clients.browse', 'companies.browse', 'companies.edit'],
+        ['Tableau de bord', 'Rapport clients', 'Livraison', 'Diagnostiques', 'Sociétés'],
+    ],
+    'technician' => [technicianPermissions(), ['Tableau de bord', 'Tickets', 'Mes diagnostiques']],
+    'assistant' => [['diagnostic.browse', 'account.password.reset'], ['Tableau de bord', 'Diagnostiques']],
+    'user who may only reset their password' => [['account.password.reset'], ['Tableau de bord']],
 ]);
 
 it('shows every entry once to a SuperAdmin', function () {
@@ -96,7 +99,7 @@ it('shows every entry once to a SuperAdmin', function () {
 });
 
 it('lists a destination once when two rules grant it', function () {
-    $layout = app(AdminNavigation::class)->forUser(navigationUser(['Reception'], ['client.browse']), 'app/admin');
+    $layout = app(AdminNavigation::class)->forUser(navigationUser(permissions: [...receptionPermissions(), 'client.browse']), 'app/admin');
 
     expect(navigationLabels($layout))->toBe(['Tableau de bord', 'Clients', 'Prêt à la livraison']);
 });

@@ -151,7 +151,7 @@ it('shows the history of the ticket from its own page', function () {
 it('renders the edit form with the rich text description and the reassignment', function () {
     $ticket = insertTicket($this->client->id, '1042', ['description' => '<p>Ne démarre plus</p>']);
     $technician = User::factory()->create(['nom' => 'Amrani', 'prenom' => 'Youssef', 'active' => true]);
-    $technician->assignRole(Role::findOrCreate('Technicien', 'admin'));
+    $technician->givePermissionTo(technicianPermissions());
 
     $this->withViewErrors([])
         ->get($ticket->edit)
@@ -191,7 +191,7 @@ it('lets an admin create the estimate and record the answer from the processing 
 it('lets the technician write and send the diagnostic report', function () {
     insertTicketStatuses();
     $technician = User::factory()->create();
-    $technician->assignRole(Role::findOrCreate('Technicien', 'admin'));
+    $technician->givePermissionTo(technicianPermissions());
     $ticket = insertTicket($this->client->id, '1042');
 
     $this->actingAs($technician)
@@ -224,7 +224,7 @@ it('lets an admin release a ready ticket and the reception confirm its delivery'
     $this->post(route('admin:tickets.livrablePostAdmin'), ['ticket' => $ticket->uuid])->assertRedirect();
 
     $reception = User::factory()->create();
-    $reception->assignRole(Role::findOrCreate('Reception', 'admin'));
+    $reception->givePermissionTo(receptionPermissions());
 
     $this->actingAs($reception)
         ->withViewErrors([])
@@ -291,7 +291,7 @@ it('lists the tickets to deliver one step at a time with the count of every step
 
 it('shows the reception the released tickets to deliver, and any ticket it searches for', function () {
     $reception = User::factory()->create();
-    $reception->assignRole(Role::findOrCreate('Reception', 'admin'));
+    $reception->givePermissionTo(receptionPermissions());
     insertTicket($this->client->id, '1042', ['etat' => Etat::REPARABLE, 'status' => Status::PRET_A_ETRE_LIVRE, 'article_reference' => 'SN-55120']);
     insertTicket($this->client->id, '1043', ['etat' => Etat::REPARABLE, 'status' => Status::PRET_A_ETRE_LIVRE, 'livrable' => true]);
 

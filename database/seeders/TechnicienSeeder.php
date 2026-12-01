@@ -10,6 +10,18 @@ use Illuminate\Support\Str;
 class TechnicienSeeder extends Seeder
 {
     /**
+     * What a demo technician may do (no roles since 2026-12-01: the permissions are given to the
+     * user directly).
+     *
+     * @var list<string>
+     */
+    public const PERMISSIONS = [
+        'ticket.work', 'ticket.browse', 'ticket.read',
+        'diagnostic.assigned.browse', 'diagnostic.edit', 'diagnostic.send_report',
+        'reparations.assigned.browse', 'reparations.edit', 'reparations.complete',
+    ];
+
+    /**
      * Run the database seeds.
      *
      * @return void
@@ -43,12 +55,12 @@ class TechnicienSeeder extends Seeder
 
         $technicien = User::whereEmail('technicien@gmail.com')->first();
 
-        if (!$technicien) {
+        if (! $technicien) {
             $newTechnicien = User::create($user);
-            $newTechnicien->assignRole('Technicien');
+            $newTechnicien->givePermissionTo(self::PERMISSIONS);
             $this->command->info('Default technician created: Ahmed ELouahabi');
         } else {
-            $technicien->assignRole('Technicien');
+            $technicien->givePermissionTo(self::PERMISSIONS);
             $this->command->info('Default technician already exists: Ahmed ELouahabi');
         }
     }
@@ -60,14 +72,14 @@ class TechnicienSeeder extends Seeder
     {
         $prefixes = ['06', '07'];
         $prefix = $prefixes[array_rand($prefixes)];
-        
+
         do {
             $suffix = str_pad(rand(0, 99999999), 8, '0', STR_PAD_LEFT);
-            $phone = $prefix . $suffix;
-            
+            $phone = $prefix.$suffix;
+
             $exists = User::where('telephone', $phone)->exists();
         } while ($exists);
-        
+
         return $phone;
     }
 
@@ -192,11 +204,11 @@ class TechnicienSeeder extends Seeder
             // Check for existing user by email
             $existingUser = User::where('email', $technicienData['email'])->first();
 
-            if (!$existingUser) {
+            if (! $existingUser) {
                 try {
                     // Generate unique phone number
                     $uniquePhone = $this->generateUniquePhone();
-                    
+
                     $user = [
                         'nom' => $technicienData['nom'],
                         'prenom' => $technicienData['prenom'],
@@ -211,28 +223,24 @@ class TechnicienSeeder extends Seeder
                     ];
 
                     $newTechnicien = User::create($user);
-                    $newTechnicien->assignRole('Technicien');
+                    $newTechnicien->givePermissionTo(self::PERMISSIONS);
                     $createdCount++;
 
                     $this->command->info("Technician created: {$technicienData['prenom']} {$technicienData['nom']} - {$technicienData['specialization']} (Phone: {$uniquePhone})");
                 } catch (\Exception $e) {
                     $skippedCount++;
-                    $this->command->warn("Failed to create technician {$technicienData['prenom']} {$technicienData['nom']}: " . $e->getMessage());
+                    $this->command->warn("Failed to create technician {$technicienData['prenom']} {$technicienData['nom']}: ".$e->getMessage());
                 }
             } else {
-                // Check if user already has Technicien role
-                if (!$existingUser->hasRole('Technicien')) {
-                    $existingUser->assignRole('Technicien');
-                    $this->command->info("Role assigned to existing user: {$technicienData['prenom']} {$technicienData['nom']}");
-                }
+                $existingUser->givePermissionTo(self::PERMISSIONS);
                 $existingCount++;
             }
         }
 
-        $this->command->info("TechnicienSeeder completed!");
+        $this->command->info('TechnicienSeeder completed!');
         $this->command->info("Created: {$createdCount} new technicians");
         $this->command->info("Existing: {$existingCount} technicians already existed");
         $this->command->info("Skipped: {$skippedCount} technicians due to errors");
-        $this->command->info("Total technicians: " . ($createdCount + $existingCount + 1)); // +1 for default technician
+        $this->command->info('Total technicians: '.($createdCount + $existingCount + 1)); // +1 for default technician
     }
 }

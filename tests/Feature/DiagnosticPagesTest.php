@@ -20,7 +20,7 @@ beforeEach(function () {
     useFakeViteServer();
 
     $this->technician = User::factory()->create(['nom' => 'Amrani', 'prenom' => 'Youssef', 'active' => true]);
-    $this->technician->assignRole(Role::findOrCreate('Technicien', 'admin'));
+    $this->technician->givePermissionTo(technicianPermissions());
     $this->client = Client::factory()->create(['entreprise' => 'Atlas Services'])->refresh();
 });
 

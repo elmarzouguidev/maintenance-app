@@ -55,7 +55,7 @@ it('applies a period filter', function () {
 
 it('shows a technician only the tickets', function () {
     $technician = User::factory()->create();
-    $technician->assignRole(Role::findOrCreate('Technicien', 'admin'));
+    $technician->givePermissionTo(technicianPermissions());
 
     $this->actingAs($technician)
         ->get(route('admin:home'))
