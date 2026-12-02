@@ -3,6 +3,7 @@
 namespace App\Models\Finance;
 
 use App\Models\Client;
+use App\Models\Scopes\HasSearch;
 use App\Scopes\DefaultCompanyTrait;
 use App\Traits\GetModelByUuid;
 use App\Traits\UuidGenerator;
@@ -16,6 +17,7 @@ class Bill extends Model
     use DefaultCompanyTrait;
     use GetModelByUuid;
     use HasFactory;
+    use HasSearch;
     use UuidGenerator;
 
     protected $fillable = [
@@ -176,5 +178,15 @@ class Bill extends Model
             $model->code = str_pad($number, 5, 0, STR_PAD_LEFT);
             $model->full_number = 'REGL-'.str_pad($number, 5, 0, STR_PAD_LEFT);
         });
+    }
+
+    /**
+     * The list search (HasSearch): number, reference, invoice number or the invoice's client.
+     *
+     * @return list<string>
+     */
+    protected function searchColumns(): array
+    {
+        return ['full_number', 'code', 'reference', 'invoice.full_number', 'invoice.client.entreprise'];
     }
 }

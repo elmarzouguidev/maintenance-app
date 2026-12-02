@@ -4,6 +4,7 @@ namespace App\Models\Finance;
 
 use App\Models\Client;
 use App\Models\Scopes\EstimateScopes;
+use App\Models\Scopes\HasSearch;
 use App\Models\Ticket;
 use App\Models\Utilities\History;
 use App\Scopes\DefaultCompanyTrait;
@@ -23,6 +24,7 @@ class Estimate extends Model
     use EstimateScopes;
     use GetModelByUuid;
     use HasFactory;
+    use HasSearch;
     use UuidGenerator;
 
     protected $fillable = [
@@ -259,5 +261,15 @@ class Estimate extends Model
 
             $model->full_number = $model->company?->prefix_estimate.$estimateCode;
         });
+    }
+
+    /**
+     * The list search (HasSearch): number, client or ticket.
+     *
+     * @return list<string>
+     */
+    protected function searchColumns(): array
+    {
+        return ['full_number', 'code', 'client.entreprise', 'tickets.code'];
     }
 }

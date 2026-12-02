@@ -150,3 +150,17 @@ it('serves the delivery note PDF with and without the letterhead', function () {
             ->assertHeader('Content-Type', 'application/pdf');
     }
 });
+
+it('searches the delivery notes by number, the client\'s BC number or client', function () {
+    $other = Client::factory()->create(['entreprise' => 'Benali Froid'])->refresh();
+    makeBLivraison($this->companyId, $this->client->id, '00010');
+    $benali = makeBLivraison($this->companyId, $other->id, '00011');
+    DB::table('b_livraisons')->where('id', $benali->id)->update(['bc_number' => 'BC-CLIENT-99']);
+
+    foreach (['benali', 'BL-00011', 'BC-CLIENT-99'] as $search) {
+        $this->get(route('commercial:blivraison.index', ['q' => $search]))
+            ->assertOk()
+            ->assertSee('BL-00011')
+            ->assertDontSee('BL-00010');
+    }
+});

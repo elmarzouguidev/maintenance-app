@@ -17,9 +17,7 @@ class TicketBoard
      */
     public static function search(): string
     {
-        $search = request()->query('q');
-
-        return is_string($search) ? trim($search) : '';
+        return ListSearch::term();
     }
 
     /**

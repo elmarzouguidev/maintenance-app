@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models\Finance;
 
 use App\Models\Client;
+use App\Models\Scopes\HasSearch;
 use App\Models\Utilities\History;
 use App\Scopes\DefaultCompanyTrait;
 use App\Traits\GetModelByUuid;
@@ -19,6 +20,7 @@ class BLivraison extends Model
     use DefaultCompanyTrait;
     use GetModelByUuid;
     use HasFactory;
+    use HasSearch;
     use UuidGenerator;
 
     protected $fillable = [
@@ -193,5 +195,15 @@ class BLivraison extends Model
 
             $model->full_number = $model->company?->prefix_blivraison.$code;
         });
+    }
+
+    /**
+     * The list search (HasSearch): number, the client's BC number or client.
+     *
+     * @return list<string>
+     */
+    protected function searchColumns(): array
+    {
+        return ['full_number', 'code', 'bc_number', 'client.entreprise'];
     }
 }

@@ -6,6 +6,7 @@ use App\Constants\Etat;
 use App\Constants\Status as TicketStatus;
 use App\Models\Finance\Estimate;
 use App\Models\Finance\Invoice;
+use App\Models\Scopes\HasSearch;
 use App\Models\Scopes\TicketScopes;
 use App\Models\Utilities\Comment;
 use App\Models\Utilities\Delivery;
@@ -29,6 +30,7 @@ class Ticket extends Model implements HasMedia
 {
     use GetModelByUuid;
     use HasFactory;
+    use HasSearch;
     use InteractsWithMedia;
     // use SoftDeletes;
 
@@ -379,5 +381,15 @@ class Ticket extends Model implements HasMedia
                 $model->code = $number;
             }
         });
+    }
+
+    /**
+     * The list search (HasSearch): number, return number, device, device reference or client.
+     *
+     * @return list<string>
+     */
+    protected function searchColumns(): array
+    {
+        return ['code', 'code_retour', 'article', 'article_reference', 'client.entreprise'];
     }
 }

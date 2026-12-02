@@ -3,6 +3,7 @@
 namespace App\Models\Finance;
 
 use App\Models\Client;
+use App\Models\Scopes\HasSearch;
 use App\Models\Ticket;
 use App\Models\Utilities\History;
 use App\Scopes\DefaultCompanyTrait;
@@ -17,10 +18,11 @@ use Illuminate\Support\Carbon;
 class InvoiceAvoir extends Model
 {
     use DefaultCompanyTrait;
-
     // use SoftDeletes;
     use GetModelByUuid;
+
     use HasFactory;
+    use HasSearch;
     use UuidGenerator;
 
     protected $fillable = ['status', 'type', 'is_send', 'condition_general'];
@@ -215,5 +217,15 @@ class InvoiceAvoir extends Model
 
             $model->full_number = $model->company->prefix_invoice_avoir.$invoiceCode;
         });
+    }
+
+    /**
+     * The list search (HasSearch): number, invoice number, BC, BL or client.
+     *
+     * @return list<string>
+     */
+    protected function searchColumns(): array
+    {
+        return ['full_number', 'code', 'invoice_number', 'bc_code', 'bl_code', 'client.entreprise'];
     }
 }

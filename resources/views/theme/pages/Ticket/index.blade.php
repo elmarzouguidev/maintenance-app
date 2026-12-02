@@ -33,7 +33,7 @@
             ['label' => 'Année en cours', 'filter' => $range(now()->startOfYear(), now()->endOfYear())],
             ['label' => 'Année précédente', 'filter' => $range(now()->subYear()->startOfYear(), now()->subYear()->endOfYear())],
         ];
-        $hasFilters = $filters !== [];
+        $hasFilters = $filters !== [] || $search !== '';
         $listUrl = route($allTickets ? 'admin:tickets.list.old' : 'admin:tickets.list');
         $statusOptions = collect(\App\Constants\Status::TICKET_STATUS)->values()->mapWithKeys(fn ($status) => [$status => __('status.statuses.'.$status)])->all();
         $etatOptions = [\App\Constants\Etat::REPARABLE => __('etat.etats.'.\App\Constants\Etat::REPARABLE), \App\Constants\Etat::NON_REPARABLE => __('etat.etats.'.\App\Constants\Etat::NON_REPARABLE)];
@@ -56,9 +56,9 @@
         </nav>
 
         <section aria-labelledby="ticket-filters-title" class="admin-card space-y-4 p-5">
-            <h2 id="ticket-filters-title" class="sr-only">Filtres</h2>
+            <h2 id="ticket-filters-title" class="sr-only">Recherche et filtres</h2>
 
-            <form method="GET" action="{{ $listUrl }}" class="space-y-4"
+            <form method="GET" action="{{ $listUrl }}" role="search" class="space-y-4"
                 x-on:submit="
                     const toFilter = (value) => value ? value.split('-').reverse().join('-') : '';
                     $refs.startDate.value = toFilter($el.elements.namedItem('start')?.value);
@@ -71,6 +71,7 @@
                 ">
                 <input type="hidden" name="appFilter[GetStartDate]" x-ref="startDate">
                 <input type="hidden" name="appFilter[GetEndDate]" x-ref="endDate">
+                <x-admin.form-input name="q" type="search" label="Rechercher" :value="$search" placeholder="Numéro, appareil, référence ou client" class="sm:w-96" />
                 <div class="grid gap-4 md:grid-cols-3 xl:grid-cols-5">
                     <x-admin.form-select2 name="appFilter[GetClient]" label="Client" :options="$clients->pluck('entreprise', 'id')->all()" :value="(string) ($filters['GetClient'] ?? '')" placeholder="Tous les clients" />
                     <x-admin.form-select name="appFilter[GetStatus]" id="filter-status" label="Statut" :options="$statusOptions" :value="(string) ($filters['GetStatus'] ?? '')" placeholder="Tous les statuts" />
@@ -83,9 +84,9 @@
                         <input type="checkbox" name="appFilter[GetRetour]" value="on" class="admin-checkbox" @checked(($filters['GetRetour'] ?? '') === 'on')>
                         Retours seulement
                     </label>
-                    <x-admin.button type="submit" variant="secondary" icon="filter">Filtrer</x-admin.button>
+                    <x-admin.button type="submit" variant="secondary" icon="search">Rechercher</x-admin.button>
                     @if ($hasFilters)
-                        <x-admin.button href="{{ $listUrl }}" variant="ghost">Effacer les filtres</x-admin.button>
+                        <x-admin.button href="{{ $listUrl }}" variant="ghost">Effacer</x-admin.button>
                     @endif
                 </div>
             </form>
@@ -93,7 +94,7 @@
             <nav class="flex flex-wrap gap-2 border-t border-line pt-4" aria-label="Périodes">
                 @foreach ($periods as $period)
                     @php($isActive = array_intersect_assoc(array_map('strval', $period['filter']), array_map('strval', $filters)) === array_map('strval', $period['filter']))
-                    <x-admin.button href="{{ $listUrl.'?'.http_build_query(['appFilter' => [...$kept, ...$period['filter']]]) }}" size="sm" :variant="$isActive ? 'primary' : 'secondary'" :aria-current="$isActive ? 'true' : null">{{ $period['label'] }}</x-admin.button>
+                    <x-admin.button href="{{ $listUrl.'?'.http_build_query(array_filter(['q' => $search, 'appFilter' => [...$kept, ...$period['filter']]])) }}" size="sm" :variant="$isActive ? 'primary' : 'secondary'" :aria-current="$isActive ? 'true' : null">{{ $period['label'] }}</x-admin.button>
                 @endforeach
             </nav>
         </section>
@@ -104,8 +105,8 @@
             @if ($tickets->isEmpty())
                 <div class="admin-card">
                     @if ($hasFilters)
-                        <x-admin.empty-state icon="filter" title="Aucun résultat" description="Aucun ticket ne correspond à ces filtres.">
-                            <x-admin.button href="{{ $listUrl }}" variant="secondary">Effacer les filtres</x-admin.button>
+                        <x-admin.empty-state icon="search" title="Aucun résultat" description="Aucun ticket ne correspond à ces critères.">
+                            <x-admin.button href="{{ $listUrl }}" variant="secondary">Tout afficher</x-admin.button>
                         </x-admin.empty-state>
                     @else
                         <x-admin.empty-state icon="inbox" title="Aucun ticket" :description="$allTickets ? 'Aucun ticket n’a encore été créé.' : 'Aucun nouveau ticket à traiter.'" />

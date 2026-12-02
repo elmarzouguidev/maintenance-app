@@ -22,7 +22,7 @@
             ['label' => 'Année en cours', 'filter' => ['DateBetween' => $currentYear]],
             ['label' => 'Année précédente', 'filter' => ['DateBetween' => $lastYear]],
         ];
-        $hasFilters = $filters !== [];
+        $hasFilters = $filters !== [] || $search !== '';
         $statusOptions = collect(\App\Constants\EstimateStatus::cases())->mapWithKeys(fn ($status) => [$status->value => $status->label()])->all();
     @endphp
 
@@ -36,9 +36,9 @@
         </x-admin.page-header>
 
         <section aria-labelledby="estimate-filters-title" class="admin-card space-y-4 p-5">
-            <h2 id="estimate-filters-title" class="sr-only">Filtres</h2>
+            <h2 id="estimate-filters-title" class="sr-only">Recherche et filtres</h2>
 
-            <form method="GET" action="{{ route('commercial:estimates.index') }}" class="space-y-4"
+            <form method="GET" action="{{ route('commercial:estimates.index') }}" role="search" class="space-y-4"
                 x-on:submit="
                     const start = $el.elements.namedItem('start')?.value;
                     const end = $el.elements.namedItem('end')?.value;
@@ -50,6 +50,7 @@
                     }
                 ">
                 <input type="hidden" name="appFilter[DateBetween]" x-ref="dateBetween">
+                <x-admin.form-input name="q" type="search" label="Rechercher" :value="$search" placeholder="Numéro, client ou ticket" class="sm:w-96" />
                 <div class="grid gap-4 md:grid-cols-3 xl:grid-cols-6">
                     <x-admin.form-select2 name="appFilter[GetClient]" label="Client" :options="$clients->pluck('entreprise', 'id')->all()" :value="(string) ($filters['GetClient'] ?? '')" placeholder="Tous les clients" />
                     <x-admin.form-select name="appFilter[GetStatus]" id="filter-status" label="Statut" :options="$statusOptions" :value="(string) ($filters['GetStatus'] ?? '')" placeholder="Tous les statuts" />
@@ -59,9 +60,9 @@
                     <x-admin.date-picker name="end" label="Au" :value="$dateEnd" />
                 </div>
                 <div class="flex flex-wrap items-center gap-3">
-                    <x-admin.button type="submit" variant="secondary" icon="filter">Filtrer</x-admin.button>
+                    <x-admin.button type="submit" variant="secondary" icon="search">Rechercher</x-admin.button>
                     @if ($hasFilters)
-                        <x-admin.button href="{{ route('commercial:estimates.index') }}" variant="ghost">Effacer les filtres</x-admin.button>
+                        <x-admin.button href="{{ route('commercial:estimates.index') }}" variant="ghost">Effacer</x-admin.button>
                     @endif
                 </div>
             </form>
@@ -69,7 +70,7 @@
             <nav class="flex flex-wrap gap-2 border-t border-line pt-4" aria-label="Périodes">
                 @foreach ($periods as $period)
                     @php($isActive = array_intersect_assoc(array_map('strval', $period['filter']), array_map('strval', $filters)) === array_map('strval', $period['filter']))
-                    <x-admin.button href="{{ route('commercial:estimates.index', ['appFilter' => [...$kept, ...$period['filter']]]) }}" size="sm" :variant="$isActive ? 'primary' : 'secondary'" :aria-current="$isActive ? 'true' : null">{{ $period['label'] }}</x-admin.button>
+                    <x-admin.button href="{{ route('commercial:estimates.index', array_filter(['q' => $search, 'appFilter' => [...$kept, ...$period['filter']]])) }}" size="sm" :variant="$isActive ? 'primary' : 'secondary'" :aria-current="$isActive ? 'true' : null">{{ $period['label'] }}</x-admin.button>
                 @endforeach
             </nav>
         </section>
@@ -80,8 +81,8 @@
             @if ($estimates->isEmpty())
                 <div class="admin-card">
                     @if ($hasFilters)
-                        <x-admin.empty-state icon="filter" title="Aucun résultat" description="Aucun devis ne correspond à ces filtres.">
-                            <x-admin.button href="{{ route('commercial:estimates.index') }}" variant="secondary">Effacer les filtres</x-admin.button>
+                        <x-admin.empty-state icon="search" title="Aucun résultat" description="Aucun devis ne correspond à ces critères.">
+                            <x-admin.button href="{{ route('commercial:estimates.index') }}" variant="secondary">Tout afficher</x-admin.button>
                         </x-admin.empty-state>
                     @else
                         <x-admin.empty-state icon="document" title="Aucun devis" description="Aucun devis n’a encore été créé." />

@@ -25,7 +25,7 @@
             ['label' => 'Année en cours', 'filter' => ['DateBetween' => $currentYear]],
             ['label' => 'Année précédente', 'filter' => ['DateBetween' => $lastYear]],
         ];
-        $hasFilters = $filters !== [];
+        $hasFilters = $filters !== [] || $search !== '';
     @endphp
 
     <div class="space-y-6"
@@ -48,9 +48,9 @@
         </x-admin.page-header>
 
         <section aria-labelledby="invoice-filters-title" class="admin-card space-y-4 p-5">
-            <h2 id="invoice-filters-title" class="sr-only">Filtres</h2>
+            <h2 id="invoice-filters-title" class="sr-only">Recherche et filtres</h2>
 
-            <form method="GET" action="{{ route('commercial:invoices.index') }}" class="space-y-4"
+            <form method="GET" action="{{ route('commercial:invoices.index') }}" role="search" class="space-y-4"
                 x-on:submit="
                     const start = $el.elements.namedItem('start')?.value;
                     const end = $el.elements.namedItem('end')?.value;
@@ -62,6 +62,7 @@
                     }
                 ">
                 <input type="hidden" name="appFilter[DateBetween]" x-ref="dateBetween">
+                <x-admin.form-input name="q" type="search" label="Rechercher" :value="$search" placeholder="Numéro, client, ticket, BC ou BL" class="sm:w-96" />
                 <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
                     <x-admin.form-select2 name="appFilter[GetClient]" label="Client" :options="$clients->pluck('entreprise', 'id')->all()" :value="(string) ($filters['GetClient'] ?? '')" placeholder="Tous les clients" />
                     <x-admin.form-select name="appFilter[GetStatus]" id="filter-status" label="Statut" :options="['non-paid' => 'À régler', 'paid' => 'Payée']" :value="(string) ($filters['GetStatus'] ?? '')" placeholder="Tous les statuts" />
@@ -70,9 +71,9 @@
                     <x-admin.date-picker name="end" label="Au" :value="$dateEnd" />
                 </div>
                 <div class="flex flex-wrap items-center gap-3">
-                    <x-admin.button type="submit" variant="secondary" icon="filter">Filtrer</x-admin.button>
+                    <x-admin.button type="submit" variant="secondary" icon="search">Rechercher</x-admin.button>
                     @if ($hasFilters)
-                        <x-admin.button href="{{ route('commercial:invoices.index') }}" variant="ghost">Effacer les filtres</x-admin.button>
+                        <x-admin.button href="{{ route('commercial:invoices.index') }}" variant="ghost">Effacer</x-admin.button>
                     @endif
                 </div>
             </form>
@@ -80,7 +81,7 @@
             <nav class="flex flex-wrap gap-2 border-t border-line pt-4" aria-label="Périodes">
                 @foreach ($periods as $period)
                     @php($isActive = array_intersect_assoc(array_map('strval', $period['filter']), array_map('strval', $filters)) === array_map('strval', $period['filter']))
-                    <x-admin.button href="{{ route('commercial:invoices.index', ['appFilter' => [...$kept, ...$period['filter']]]) }}" size="sm" :variant="$isActive ? 'primary' : 'secondary'" :aria-current="$isActive ? 'true' : null">{{ $period['label'] }}</x-admin.button>
+                    <x-admin.button href="{{ route('commercial:invoices.index', array_filter(['q' => $search, 'appFilter' => [...$kept, ...$period['filter']]])) }}" size="sm" :variant="$isActive ? 'primary' : 'secondary'" :aria-current="$isActive ? 'true' : null">{{ $period['label'] }}</x-admin.button>
                 @endforeach
             </nav>
         </section>
@@ -91,8 +92,8 @@
             @if ($invoices->isEmpty())
                 <div class="admin-card">
                     @if ($hasFilters)
-                        <x-admin.empty-state icon="filter" title="Aucun résultat" description="Aucune facture ne correspond à ces filtres.">
-                            <x-admin.button href="{{ route('commercial:invoices.index') }}" variant="secondary">Effacer les filtres</x-admin.button>
+                        <x-admin.empty-state icon="search" title="Aucun résultat" description="Aucune facture ne correspond à ces critères.">
+                            <x-admin.button href="{{ route('commercial:invoices.index') }}" variant="secondary">Tout afficher</x-admin.button>
                         </x-admin.empty-state>
                     @else
                         <x-admin.empty-state icon="banknotes" title="Aucune facture" description="Aucune facture n’a encore été créée." />

@@ -135,3 +135,16 @@ it('serves the purchase order PDF with and without the letterhead', function () 
             ->assertHeader('Content-Type', 'application/pdf');
     }
 });
+
+it('searches the purchase orders by number or supplier', function () {
+    $otherProvider = DB::table('providers')->insertGetId(['uuid' => (string) Str::uuid(), 'code' => 'F-0002', 'entreprise' => 'Froid Pro', 'addresse' => 'Rabat']);
+    makeBCommand($this->companyId, $this->providerId, '00010');
+    makeBCommand($this->companyId, $otherProvider, '00011');
+
+    foreach (['froid pro', 'BC-00011'] as $search) {
+        $this->get(route('commercial:bcommandes.index', ['q' => $search]))
+            ->assertOk()
+            ->assertSee('BC-00011')
+            ->assertDontSee('BC-00010');
+    }
+});

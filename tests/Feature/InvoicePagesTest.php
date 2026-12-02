@@ -242,3 +242,17 @@ it('states an amount in French words, with centimes', function () {
         ->and(AmountInWords::dirhams('1250.50'))->toBe('mille deux cent cinquante dirhams et cinquante centimes')
         ->and(AmountInWords::dirhams(1))->toBe('un dirham');
 });
+
+it('searches the invoices by number, client or ticket', function () {
+    $other = Client::factory()->create(['entreprise' => 'Benali Froid'])->refresh();
+    makeInvoice($this->companyId, $this->client->id, '00010');
+    $benali = makeInvoice($this->companyId, $other->id, '00011');
+    DB::table('ticket_invoice')->insert(['invoice_id' => $benali->id, 'ticket_id' => makeTicket($other->id, 'TCK-55')]);
+
+    foreach (['benali', 'FAC-00011', 'TCK-55'] as $search) {
+        $this->get(route('commercial:invoices.index', ['q' => $search]))
+            ->assertOk()
+            ->assertSee('>00011</a>', false)
+            ->assertDontSee('>00010</a>', false);
+    }
+});

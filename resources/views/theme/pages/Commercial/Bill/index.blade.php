@@ -25,7 +25,7 @@
             ['label' => 'Année en cours', 'filter' => ['DateBetween' => $range(now()->startOfYear(), now()->endOfYear())]],
             ['label' => 'Année précédente', 'filter' => ['DateBetween' => $range(now()->subYear()->startOfYear(), now()->subYear()->endOfYear())]],
         ];
-        $hasFilters = $filters !== [];
+        $hasFilters = $filters !== [] || $search !== '';
         $invoiceOptions = $invoices->mapWithKeys(fn ($invoice) => [$invoice->uuid => $invoice->full_number.' · '.\App\Support\UiKit\Format::money($invoice->price_total)])->all();
     @endphp
 
@@ -40,9 +40,9 @@
         </x-admin.page-header>
 
         <section aria-labelledby="bill-filters-title" class="admin-card space-y-4 p-5">
-            <h2 id="bill-filters-title" class="sr-only">Filtres</h2>
+            <h2 id="bill-filters-title" class="sr-only">Recherche et filtres</h2>
 
-            <form method="GET" action="{{ route('commercial:bills.index') }}" class="space-y-4"
+            <form method="GET" action="{{ route('commercial:bills.index') }}" role="search" class="space-y-4"
                 x-on:submit="
                     const start = $el.elements.namedItem('start')?.value;
                     const end = $el.elements.namedItem('end')?.value;
@@ -54,6 +54,7 @@
                     }
                 ">
                 <input type="hidden" name="appFilter[DateBetween]" x-ref="dateBetween">
+                <x-admin.form-input name="q" type="search" label="Rechercher" :value="$search" placeholder="Numéro, référence, facture ou client" class="sm:w-96" />
                 <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
                     <x-admin.form-select2 name="appFilter[GetClient]" label="Client" :options="$clients->pluck('entreprise', 'id')->all()" :value="(string) ($filters['GetClient'] ?? '')" placeholder="Tous les clients" />
                     <x-admin.form-select name="appFilter[GetPaymentMode]" id="filter-mode" label="Mode de règlement" :options="array_combine($paymentModes, $paymentModes)" :value="(string) ($filters['GetPaymentMode'] ?? '')" placeholder="Tous les modes" />
@@ -62,9 +63,9 @@
                     <x-admin.date-picker name="end" label="Au" :value="$dateEnd" />
                 </div>
                 <div class="flex flex-wrap items-center gap-3">
-                    <x-admin.button type="submit" variant="secondary" icon="filter">Filtrer</x-admin.button>
+                    <x-admin.button type="submit" variant="secondary" icon="search">Rechercher</x-admin.button>
                     @if ($hasFilters)
-                        <x-admin.button href="{{ route('commercial:bills.index') }}" variant="ghost">Effacer les filtres</x-admin.button>
+                        <x-admin.button href="{{ route('commercial:bills.index') }}" variant="ghost">Effacer</x-admin.button>
                     @endif
                 </div>
             </form>
@@ -72,7 +73,7 @@
             <nav class="flex flex-wrap gap-2 border-t border-line pt-4" aria-label="Périodes">
                 @foreach ($periods as $period)
                     @php($isActive = array_intersect_assoc(array_map('strval', $period['filter']), array_map('strval', $filters)) === array_map('strval', $period['filter']))
-                    <x-admin.button href="{{ route('commercial:bills.index', ['appFilter' => [...$kept, ...$period['filter']]]) }}" size="sm" :variant="$isActive ? 'primary' : 'secondary'" :aria-current="$isActive ? 'true' : null">{{ $period['label'] }}</x-admin.button>
+                    <x-admin.button href="{{ route('commercial:bills.index', array_filter(['q' => $search, 'appFilter' => [...$kept, ...$period['filter']]])) }}" size="sm" :variant="$isActive ? 'primary' : 'secondary'" :aria-current="$isActive ? 'true' : null">{{ $period['label'] }}</x-admin.button>
                 @endforeach
             </nav>
         </section>
@@ -83,8 +84,8 @@
             @if ($bills->isEmpty())
                 <div class="admin-card">
                     @if ($hasFilters)
-                        <x-admin.empty-state icon="filter" title="Aucun résultat" description="Aucun règlement ne correspond à ces filtres.">
-                            <x-admin.button href="{{ route('commercial:bills.index') }}" variant="secondary">Effacer les filtres</x-admin.button>
+                        <x-admin.empty-state icon="search" title="Aucun résultat" description="Aucun règlement ne correspond à ces critères.">
+                            <x-admin.button href="{{ route('commercial:bills.index') }}" variant="secondary">Tout afficher</x-admin.button>
                         </x-admin.empty-state>
                     @else
                         <x-admin.empty-state icon="card" title="Aucun règlement" description="Aucun règlement n’a encore été enregistré." />

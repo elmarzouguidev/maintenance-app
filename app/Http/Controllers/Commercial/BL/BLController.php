@@ -15,6 +15,7 @@ use App\Models\Finance\BLivraison;
 use App\Models\Finance\Company;
 use App\Repositories\Client\ClientInterface;
 use App\Services\Commercial\Taxes\TVACalulator;
+use App\Support\ListSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -26,37 +27,32 @@ class BLController extends Controller
 
     private const NOTES_PER_PAGE = 30;
 
+    /**
+     * The delivery notes, newest first: the search (?q=, BLivraison::searchColumns()) and the
+     * appFilter[...] filters, paginated.
+     */
     public function indexFilter()
     {
-        if (request()->has('appFilter') && request()->filled('appFilter')) {
-            $commandes = QueryBuilder::for(BLivraison::class)
-                ->allowedFilters(
-                    // 'company_id'
-                    // AllowedFilter::exact('etat')
-                    AllowedFilter::scope('GetBCDate', 'filters_date_bc'),
-                    AllowedFilter::scope('GetCompany', 'filters_companies'),
-                    AllowedFilter::scope('GetClient', 'filters_clients'),
-                    AllowedFilter::scope('GetStatus', 'filters_status'),
-                    AllowedFilter::scope('DateBetween', 'filters_date'),
-                    AllowedFilter::scope('GetPeriod', 'filters_periods'),
+        $search = ListSearch::term();
 
-                )
-                ->with(['company', 'client'])
-                ->latest()
-                ->paginate(self::NOTES_PER_PAGE)
-                ->withQueryString();
-        } else {
-            $commandes = BLivraison::with(['client', 'company'])
-                ->latest()
-                ->paginate(self::NOTES_PER_PAGE)
-                ->withQueryString();
-        }
+        $commandes = QueryBuilder::for(BLivraison::query()->search($search))
+            ->allowedFilters(
+                AllowedFilter::scope('GetBCDate', 'filters_date_bc'),
+                AllowedFilter::scope('GetCompany', 'filters_companies'),
+                AllowedFilter::scope('GetClient', 'filters_clients'),
+                AllowedFilter::scope('GetStatus', 'filters_status'),
+                AllowedFilter::scope('DateBetween', 'filters_date'),
+                AllowedFilter::scope('GetPeriod', 'filters_periods'),
+            )
+            ->with(['client', 'company'])
+            ->latest()
+            ->paginate(self::NOTES_PER_PAGE)
+            ->withQueryString();
 
         $clients = app(ClientInterface::class)->getClients(['id', 'uuid', 'entreprise', 'contact']);
-
         $companies = Company::select(['id', 'name', 'uuid'])->get();
 
-        return view('theme.pages.Commercial.BL.index', compact('commandes', 'companies', 'clients'));
+        return view('theme.pages.Commercial.BL.index', compact('commandes', 'companies', 'clients', 'search'));
     }
 
     public function create()

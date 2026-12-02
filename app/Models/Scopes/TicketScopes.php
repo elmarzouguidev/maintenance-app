@@ -10,21 +10,6 @@ use Illuminate\Database\Eloquent\Builder;
 trait TicketScopes
 {
     /**
-     * The tickets whose number, return number, device, device reference or client name contains
-     * $search (no constraint for an empty search).
-     */
-    public function scopeSearch(Builder $query, string $search): void
-    {
-        $query->when($search !== '', fn (Builder $query) => $query->where(function (Builder $query) use ($search): void {
-            foreach (['code', 'code_retour', 'article', 'article_reference'] as $column) {
-                $query->orWhere($column, 'like', '%'.$search.'%');
-            }
-
-            $query->orWhereHas('client', fn (Builder $query) => $query->where('entreprise', 'like', '%'.$search.'%'));
-        }));
-    }
-
-    /**
      * Delivered repaired tickets that may be invoiced and have no invoice yet (the "to invoice"
      * list and the dashboard card).
      */

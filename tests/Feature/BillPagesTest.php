@@ -104,3 +104,21 @@ it('updates a payment without posting the amount', function () {
 it('sends the former new payment page to the list', function () {
     $this->get(route('commercial:bills.create'))->assertRedirect(route('commercial:bills.index'));
 });
+
+it('searches the payments by number, reference, invoice number or client', function () {
+    $other = Client::factory()->create(['entreprise' => 'Benali Froid'])->refresh();
+    makeBill($this->invoice, $this->companyId);
+    $benaliInvoice = makeBillInvoice($this->companyId, $other->id, '00043');
+    DB::table('bills')->insert([
+        'uuid' => (string) Str::uuid(), 'code' => '00008', 'full_number' => 'REGL-00008', 'billable_id' => $benaliInvoice->id, 'billable_type' => Invoice::class,
+        'company_id' => $this->companyId, 'bill_date' => '2026-11-21', 'bill_mode' => 'Virement', 'reference' => 'VIR-552', 'price_total' => 120, 'added_by' => 'Sara',
+        'created_at' => '2026-11-21 09:00:00', 'updated_at' => '2026-11-21 09:00:00',
+    ]);
+
+    foreach (['benali', 'REGL-00008', 'VIR-552', 'FAC-00043'] as $search) {
+        $this->get(route('commercial:bills.index', ['q' => $search]))
+            ->assertOk()
+            ->assertSee('>00008</a>', false)
+            ->assertDontSee('>00007</a>', false);
+    }
+});

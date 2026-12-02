@@ -3,6 +3,7 @@
 namespace App\Models\Finance;
 
 use App\Models\Client;
+use App\Models\Scopes\HasSearch;
 use App\Models\Ticket;
 use App\Models\Utilities\History;
 use App\Scopes\DefaultCompanyTrait;
@@ -20,6 +21,7 @@ class Invoice extends Model
     use DefaultCompanyTrait;
     use GetModelByUuid;
     use HasFactory;
+    use HasSearch;
     use UuidGenerator;
 
     // use SoftDeletes;
@@ -294,5 +296,15 @@ class Invoice extends Model
 
             $model->full_number = $model->company?->prefix_invoice.$invoiceCode;
         });
+    }
+
+    /**
+     * The list search (HasSearch): number, BC, BL, client or ticket.
+     *
+     * @return list<string>
+     */
+    protected function searchColumns(): array
+    {
+        return ['full_number', 'code', 'bc_code', 'bl_code', 'client.entreprise', 'tickets.code'];
     }
 }

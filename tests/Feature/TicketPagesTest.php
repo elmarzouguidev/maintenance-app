@@ -333,3 +333,18 @@ it('builds the ticket report as a PDF, also for a ticket without photo', functio
         ->assertHeader('Content-Type', 'application/pdf')
         ->assertHeader('Content-Disposition', 'inline; filename="Rapport-ticket-1042.pdf"');
 });
+
+it('searches the ticket lists by number, device, reference or client', function () {
+    $other = Client::factory()->create(['entreprise' => 'Benali Froid'])->refresh();
+    insertTicket($this->client->id, 'TCK-1001');
+    insertTicket($other->id, 'TCK-1002', ['article' => 'Climatiseur', 'article_reference' => 'SN-77801', 'etat' => Etat::REPARABLE, 'status' => Status::A_REPARER]);
+
+    $this->get(route('admin:tickets.list.old', ['q' => 'benali']))
+        ->assertOk()
+        ->assertSee('TCK-1002')
+        ->assertDontSee('TCK-1001')
+        ->assertSee('value="benali"', false);
+    $this->get(route('admin:tickets.list.old', ['q' => 'SN-778']))->assertSee('TCK-1002')->assertDontSee('TCK-1001');
+
+    $this->get(route('admin:tickets.list', ['q' => 'TCK-100']))->assertSee('TCK-1001')->assertDontSee('TCK-1002');
+});

@@ -9,6 +9,7 @@ use App\Models\Finance\Bill;
 use App\Models\Finance\Company;
 use App\Models\Finance\Invoice;
 use App\Repositories\Client\ClientInterface;
+use App\Support\ListSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -18,29 +19,27 @@ class BillController extends Controller
 {
     private const BILLS_PER_PAGE = 30;
 
+    /**
+     * The payments, newest first: the search (?q=, Bill::searchColumns()) and the appFilter[...]
+     * filters, paginated; the invoices still to pay feed the "new payment" dialog.
+     */
     public function index()
     {
-        if (request()->has('appFilter') && request()->filled('appFilter')) {
-            $bills = QueryBuilder::for(Bill::class)
-                ->allowedFilters(
-                    AllowedFilter::scope('GetCompany', 'filters_companies'),
-                    AllowedFilter::scope('GetClient', 'filters_clients'),
-                    AllowedFilter::scope('GetPaymentMode', 'filters_payment_mode'),
-                    AllowedFilter::scope('DateBetween', 'filters_date'),
-                    AllowedFilter::scope('GetPeriod', 'filters_periods'),
-                )
-                ->with(['billable.client', 'company'])
-                ->latest()
-                ->paginate(self::BILLS_PER_PAGE)
-                ->withQueryString();
-        } else {
-            $bills = Bill::with(['billable.client', 'company'])
-                ->latest()
-                ->paginate(self::BILLS_PER_PAGE)
-                ->withQueryString();
-        }
+        $search = ListSearch::term();
 
-        // The invoices the "add a payment" dialog offers: not paid yet and without a credit note.
+        $bills = QueryBuilder::for(Bill::query()->search($search))
+            ->allowedFilters(
+                AllowedFilter::scope('GetCompany', 'filters_companies'),
+                AllowedFilter::scope('GetClient', 'filters_clients'),
+                AllowedFilter::scope('GetPaymentMode', 'filters_payment_mode'),
+                AllowedFilter::scope('DateBetween', 'filters_date'),
+                AllowedFilter::scope('GetPeriod', 'filters_periods'),
+            )
+            ->with(['billable.client', 'company'])
+            ->latest()
+            ->paginate(self::BILLS_PER_PAGE)
+            ->withQueryString();
+
         $invoices = Invoice::select('id', 'uuid', 'code', 'price_total', 'full_number')
             ->doesntHave('bill')
             ->doesntHave('avoir')
@@ -50,7 +49,7 @@ class BillController extends Controller
         $clients = app(ClientInterface::class)->getClients(['id', 'uuid', 'entreprise', 'contact']);
         $companies = Company::select(['id', 'name', 'uuid'])->get();
 
-        return view('theme.pages.Commercial.Bill.index', compact('bills', 'invoices', 'clients', 'companies'));
+        return view('theme.pages.Commercial.Bill.index', compact('bills', 'invoices', 'clients', 'companies', 'search'));
     }
 
     /**

@@ -16,6 +16,7 @@ use App\Models\Finance\Company;
 use App\Models\Finance\Provider;
 use App\Repositories\Provider\ProviderInterface;
 use App\Services\Commercial\Taxes\TVACalulator;
+use App\Support\ListSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -27,37 +28,32 @@ class BCommandController extends Controller
 
     private const COMMANDS_PER_PAGE = 30;
 
+    /**
+     * The purchase orders, newest first: the search (?q=, BCommand::searchColumns()) and the
+     * appFilter[...] filters, paginated.
+     */
     public function indexFilter()
     {
-        if (request()->has('appFilter') && request()->filled('appFilter')) {
-            $commandes = QueryBuilder::for(BCommand::class)
-                ->allowedFilters(
-                    // 'company_id'
-                    // AllowedFilter::exact('etat')
-                    AllowedFilter::scope('GetBCDate', 'filters_date_bc'),
-                    AllowedFilter::scope('GetCompany', 'filters_companies'),
-                    AllowedFilter::scope('GetProvider', 'filters_providers'),
-                    AllowedFilter::scope('GetStatus', 'filters_status'),
-                    AllowedFilter::scope('DateBetween', 'filters_date'),
-                    AllowedFilter::scope('GetPeriod', 'filters_periods'),
+        $search = ListSearch::term();
 
-                )
-                ->with(['company', 'provider'])
-                ->latest()
-                ->paginate(self::COMMANDS_PER_PAGE)
-                ->withQueryString();
-        } else {
-            $commandes = BCommand::with(['provider', 'company'])
-                ->latest()
-                ->paginate(self::COMMANDS_PER_PAGE)
-                ->withQueryString();
-        }
+        $commandes = QueryBuilder::for(BCommand::query()->search($search))
+            ->allowedFilters(
+                AllowedFilter::scope('GetBCDate', 'filters_date_bc'),
+                AllowedFilter::scope('GetCompany', 'filters_companies'),
+                AllowedFilter::scope('GetProvider', 'filters_providers'),
+                AllowedFilter::scope('GetStatus', 'filters_status'),
+                AllowedFilter::scope('DateBetween', 'filters_date'),
+                AllowedFilter::scope('GetPeriod', 'filters_periods'),
+            )
+            ->with(['provider', 'company'])
+            ->latest()
+            ->paginate(self::COMMANDS_PER_PAGE)
+            ->withQueryString();
 
         $providers = app(ProviderInterface::class)->Providers(['id', 'uuid', 'entreprise', 'contact']);
-
         $companies = Company::select(['id', 'name', 'uuid'])->get();
 
-        return view('theme.pages.Commercial.BC.index', compact('commandes', 'companies', 'providers'));
+        return view('theme.pages.Commercial.BC.index', compact('commandes', 'companies', 'providers', 'search'));
     }
 
     public function create()

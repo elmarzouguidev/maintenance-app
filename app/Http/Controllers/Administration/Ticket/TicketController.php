@@ -15,6 +15,8 @@ use App\Models\User;
 use App\Repositories\Client\ClientInterface;
 use App\Repositories\Ticket\TicketInterface;
 use App\Settings\TicketSettings;
+use App\Support\ListSearch;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -27,74 +29,68 @@ class TicketController extends Controller
 {
     private const TICKETS_PER_PAGE = 30;
 
+    /**
+     * The new tickets (not diagnosed, not handled), newest first; with appFilter[...] filters,
+     * every ticket the filters match, as before. The search (?q=, Ticket::searchColumns())
+     * narrows either list. Paginated.
+     */
     public function index(Request $request)
     {
-        if (request()->has('appFilter') && request()->filled('appFilter')) {
-            $tickets = QueryBuilder::for(app(TicketInterface::class)->__instance()->newQuery())
-                ->allowedFilters(
-                    AllowedFilter::scope('GetStartDate', 'filters_start_date'),
-                    AllowedFilter::scope('GetEndDate', 'filters_end_date'),
-                    AllowedFilter::scope('GetStatus', 'filters_status'),
-                    AllowedFilter::scope('GetClient', 'filters_client'),
-                    AllowedFilter::scope('GetEtat', 'filters_etat'),
-                    AllowedFilter::scope('GetRetour', 'filters_retour'),
-                    AllowedFilter::scope('GetPeriod', 'filters_periods'),
+        $search = ListSearch::term();
+        $filtered = $request->has('appFilter') && $request->filled('appFilter');
 
-                )
-                ->with(['client:id,uuid,entreprise', 'technicien:id,nom,prenom'])
-                ->withCount('technicien')
-                ->latest()
-                ->paginate(self::TICKETS_PER_PAGE)
-                ->withQueryString();
-        } else {
-            $tickets = app(TicketInterface::class)->__instance()
-                ->with(['client:id,uuid,entreprise', 'technicien:id,nom,prenom'])
-                ->withCount('technicien')
-                ->whereEtat(Etat::NON_DIAGNOSTIQUER)
-                ->whereStatus(Status::NON_TRAITE)
-                ->latest()
-                ->paginate(self::TICKETS_PER_PAGE)
-                ->withQueryString();
-        }
+        $tickets = QueryBuilder::for(Ticket::query()
+            ->search($search)
+            ->when(! $filtered, fn (Builder $query) => $query->whereEtat(Etat::NON_DIAGNOSTIQUER)->whereStatus(Status::NON_TRAITE)))
+            ->allowedFilters(
+                AllowedFilter::scope('GetStartDate', 'filters_start_date'),
+                AllowedFilter::scope('GetEndDate', 'filters_end_date'),
+                AllowedFilter::scope('GetStatus', 'filters_status'),
+                AllowedFilter::scope('GetClient', 'filters_client'),
+                AllowedFilter::scope('GetEtat', 'filters_etat'),
+                AllowedFilter::scope('GetRetour', 'filters_retour'),
+                AllowedFilter::scope('GetPeriod', 'filters_periods'),
+            )
+            ->with(['client:id,uuid,entreprise', 'technicien:id,nom,prenom'])
+            ->withCount('technicien')
+            ->latest()
+            ->paginate(self::TICKETS_PER_PAGE)
+            ->withQueryString();
 
         $clients = app(ClientInterface::class)->select(['id', 'entreprise', 'uuid'])->get();
         $title = 'Nouveau Tickets';
 
-        return view('theme.pages.Ticket.index', compact('tickets', 'clients', 'title'));
+        return view('theme.pages.Ticket.index', compact('tickets', 'clients', 'title', 'search'));
     }
 
+    /**
+     * Every ticket, newest first: the search (?q=, Ticket::searchColumns()) and the
+     * appFilter[...] filters, paginated.
+     */
     public function oldTow()
     {
-        if (request()->has('appFilter') && request()->filled('appFilter')) {
-            $tickets = QueryBuilder::for(app(TicketInterface::class)->__instance()->newQuery())
-                ->allowedFilters(
-                    AllowedFilter::scope('GetStartDate', 'filters_start_date'),
-                    AllowedFilter::scope('GetEndDate', 'filters_end_date'),
-                    AllowedFilter::scope('GetStatus', 'filters_status'),
-                    AllowedFilter::scope('GetClient', 'filters_client'),
-                    AllowedFilter::scope('GetEtat', 'filters_etat'),
-                    AllowedFilter::scope('GetRetour', 'filters_retour'),
-                    AllowedFilter::scope('GetPeriod', 'filters_periods'),
+        $search = ListSearch::term();
 
-                )
-                ->with(['client:id,uuid,entreprise', 'technicien:id,nom,prenom'])
-                ->withCount('technicien')
-                ->latest()
-                ->paginate(self::TICKETS_PER_PAGE)
-                ->withQueryString();
-        } else {
-            $tickets = app(TicketInterface::class)->__instance()
-                ->with(['client:id,uuid,entreprise', 'technicien:id,nom,prenom'])
-                ->withCount('technicien')
-                ->latest()
-                ->paginate(self::TICKETS_PER_PAGE)
-                ->withQueryString();
-        }
+        $tickets = QueryBuilder::for(Ticket::query()->search($search))
+            ->allowedFilters(
+                AllowedFilter::scope('GetStartDate', 'filters_start_date'),
+                AllowedFilter::scope('GetEndDate', 'filters_end_date'),
+                AllowedFilter::scope('GetStatus', 'filters_status'),
+                AllowedFilter::scope('GetClient', 'filters_client'),
+                AllowedFilter::scope('GetEtat', 'filters_etat'),
+                AllowedFilter::scope('GetRetour', 'filters_retour'),
+                AllowedFilter::scope('GetPeriod', 'filters_periods'),
+            )
+            ->with(['client:id,uuid,entreprise', 'technicien:id,nom,prenom'])
+            ->withCount('technicien')
+            ->latest()
+            ->paginate(self::TICKETS_PER_PAGE)
+            ->withQueryString();
 
         $clients = app(ClientInterface::class)->select(['id', 'entreprise', 'uuid'])->get();
         $title = 'Tous les Tickets';
 
-        return view('theme.pages.Ticket.index', compact('tickets', 'clients', 'title'));
+        return view('theme.pages.Ticket.index', compact('tickets', 'clients', 'title', 'search'));
     }
 
     public function create()

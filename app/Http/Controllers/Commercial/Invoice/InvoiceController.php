@@ -20,6 +20,7 @@ use App\Models\Ticket;
 use App\Repositories\Client\ClientInterface;
 use App\Services\Commercial\Remise\RemiseCalculator;
 use App\Services\Commercial\Taxes\TVACalulator;
+use App\Support\ListSearch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,47 +32,33 @@ class InvoiceController extends Controller
     use RemiseCalculator;
     use TVACalulator;
 
+    /**
+     * The invoices of the default company, newest first: the search (?q=, Invoice::searchColumns())
+     * and the appFilter[...] filters, 30 per page.
+     */
     public function indexFilter()
     {
-        if (request()->has('appFilter') && request()->filled('appFilter')) {
-            $invoices = QueryBuilder::for(Invoice::class)
-                ->allowedFilters(
-                    // 'company_id'
-                    // AllowedFilter::exact('etat')
-                    AllowedFilter::scope('GetInvoiceDate', 'filters_date_invoice'),
-                    AllowedFilter::scope('GetCompany', 'filters_companies'),
-                    AllowedFilter::scope('GetStatus', 'filters_status'),
-                    AllowedFilter::scope('GetClient', 'filters_clients'),
-                    AllowedFilter::scope('DateBetween', 'filters_date'),
-                    AllowedFilter::scope('GetPeriod', 'filters_periods'),
+        $search = ListSearch::term();
 
-                )
-                ->latest()
-                ->where('company_id', 1)
-                ->with(['company:id,name', 'client:id,uuid,entreprise', 'bill:id,uuid,billable_id', 'tickets:id,code', 'avoir:id,invoice_id,uuid,code'])
-                ->withCount('avoir')
-                ->withCount('bill')
-                ->withCount('tickets')
-
-                ->simplePaginate(30);
-            // ->appends(request()->query());
-            // ->get();
-        } else {
-            $invoices = Invoice::with(['company:id,name', 'client:id,uuid,entreprise', 'bill:id,uuid,billable_id', 'tickets:id,code', 'avoir:id,invoice_id,uuid,code'])
-                ->where('company_id', 1)
-
-                ->withCount('bill')
-                ->withCount(['avoir'])
-                ->withCount('tickets')
-                ->latest()
-                ->simplePaginate(30);
-        }
+        $invoices = QueryBuilder::for(Invoice::query()->search($search))
+            ->allowedFilters(
+                AllowedFilter::scope('GetInvoiceDate', 'filters_date_invoice'),
+                AllowedFilter::scope('GetCompany', 'filters_companies'),
+                AllowedFilter::scope('GetStatus', 'filters_status'),
+                AllowedFilter::scope('GetClient', 'filters_clients'),
+                AllowedFilter::scope('DateBetween', 'filters_date'),
+                AllowedFilter::scope('GetPeriod', 'filters_periods'),
+            )
+            ->where('company_id', 1)
+            ->with(['company:id,name', 'client:id,uuid,entreprise', 'bill:id,uuid,billable_id', 'tickets:id,code', 'avoir:id,invoice_id,uuid,code'])
+            ->withCount(['avoir', 'bill', 'tickets'])
+            ->latest()
+            ->simplePaginate(30);
 
         $clients = app(ClientInterface::class)->select(['id', 'entreprise'])->get();
-
         $companies = Company::select(['id', 'name', 'uuid'])->get();
 
-        return view('theme.pages.Commercial.Invoice.index', compact('invoices', 'companies', 'clients'));
+        return view('theme.pages.Commercial.Invoice.index', compact('invoices', 'companies', 'clients', 'search'));
     }
 
     public function create()

@@ -21,6 +21,7 @@ use App\Models\Ticket;
 use App\Repositories\Client\ClientInterface;
 use App\Services\Commercial\Remise\RemiseCalculator;
 use App\Services\Commercial\Taxes\TVACalulator;
+use App\Support\ListSearch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,41 +37,34 @@ class EstimateController extends Controller
     use RemiseCalculator;
     use TVACalulator;
 
+    /**
+     * The estimates, newest first: the search (?q=, Estimate::searchColumns()) and the
+     * appFilter[...] filters, paginated.
+     */
     public function indexFilter()
     {
-        if (request()->has('appFilter') && request()->filled('appFilter')) {
-            $estimates = QueryBuilder::for(Estimate::class)
-                ->allowedFilters(
-                    AllowedFilter::scope('GetEstimateDate', 'filters_date_estimate'),
-                    AllowedFilter::scope('GetCompany', 'filters_companies'),
-                    AllowedFilter::scope('GetStatus', 'filters_status'),
-                    AllowedFilter::scope('GetClient', 'filters_clients'),
-                    AllowedFilter::scope('GetSend', 'filters_send'),
-                    AllowedFilter::scope('DateBetween', 'filters_date'),
-                    AllowedFilter::scope('GetPeriod', 'filters_periods'),
-                )
-                ->with(['company:id,name,logo', 'client:id,entreprise,email', 'client.emails', 'tickets:id,code'])
-                ->withCount('invoice')
-                ->withCount('tickets')
-                ->latest()
-                ->paginate(self::ESTIMATES_PER_PAGE)
-                ->withQueryString();
-            // ->get();
-        } else {
-            $estimates = Estimate::with(['company:id,name,logo', 'client:id,entreprise,email', 'client.emails', 'tickets:id,code'])
-                ->latest()
-                ->withCount('invoice')
-                ->withCount('tickets')
-                ->paginate(self::ESTIMATES_PER_PAGE)
-                ->withQueryString();
+        $search = ListSearch::term();
 
-        }
+        $estimates = QueryBuilder::for(Estimate::query()->search($search))
+            ->allowedFilters(
+                AllowedFilter::scope('GetEstimateDate', 'filters_date_estimate'),
+                AllowedFilter::scope('GetCompany', 'filters_companies'),
+                AllowedFilter::scope('GetStatus', 'filters_status'),
+                AllowedFilter::scope('GetClient', 'filters_clients'),
+                AllowedFilter::scope('GetSend', 'filters_send'),
+                AllowedFilter::scope('DateBetween', 'filters_date'),
+                AllowedFilter::scope('GetPeriod', 'filters_periods'),
+            )
+            ->with(['company:id,name,logo', 'client:id,entreprise,email', 'client.emails', 'tickets:id,code'])
+            ->withCount(['invoice', 'tickets'])
+            ->latest()
+            ->paginate(self::ESTIMATES_PER_PAGE)
+            ->withQueryString();
 
         $clients = app(ClientInterface::class)->getClients(['id', 'uuid', 'entreprise', 'contact']);
-
         $companies = Company::select(['id', 'name', 'uuid'])->get();
 
-        return view('theme.pages.Commercial.Estimate.index', compact('estimates', 'companies', 'clients'));
+        return view('theme.pages.Commercial.Estimate.index', compact('estimates', 'companies', 'clients', 'search'));
     }
 
     public function create()

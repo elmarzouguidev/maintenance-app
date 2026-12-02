@@ -2,6 +2,7 @@
 
 namespace App\Models\Finance;
 
+use App\Models\Scopes\HasSearch;
 use App\Models\Utilities\History;
 use App\Scopes\DefaultCompanyTrait;
 use App\Traits\GetModelByUuid;
@@ -16,6 +17,7 @@ class BCommand extends Model
     use DefaultCompanyTrait;
     use GetModelByUuid;
     use HasFactory;
+    use HasSearch;
     use UuidGenerator;
 
     protected $fillable = [
@@ -187,5 +189,15 @@ class BCommand extends Model
 
             $model->full_number = $model->company?->prefix_bcommand.$code;
         });
+    }
+
+    /**
+     * The list search (HasSearch): number or supplier.
+     *
+     * @return list<string>
+     */
+    protected function searchColumns(): array
+    {
+        return ['full_number', 'code', 'provider.entreprise'];
     }
 }

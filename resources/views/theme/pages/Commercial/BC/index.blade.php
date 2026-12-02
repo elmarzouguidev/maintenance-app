@@ -24,7 +24,7 @@
             ['label' => 'Année en cours', 'filter' => ['DateBetween' => $range(now()->startOfYear(), now()->endOfYear())]],
             ['label' => 'Année précédente', 'filter' => ['DateBetween' => $range(now()->subYear()->startOfYear(), now()->subYear()->endOfYear())]],
         ];
-        $hasFilters = $filters !== [];
+        $hasFilters = $filters !== [] || $search !== '';
     @endphp
 
     <div class="space-y-6">
@@ -37,9 +37,9 @@
         </x-admin.page-header>
 
         <section aria-labelledby="bc-filters-title" class="admin-card space-y-4 p-5">
-            <h2 id="bc-filters-title" class="sr-only">Filtres</h2>
+            <h2 id="bc-filters-title" class="sr-only">Recherche et filtres</h2>
 
-            <form method="GET" action="{{ route('commercial:bcommandes.index') }}" class="space-y-4"
+            <form method="GET" action="{{ route('commercial:bcommandes.index') }}" role="search" class="space-y-4"
                 x-on:submit="
                     const start = $el.elements.namedItem('start')?.value;
                     const end = $el.elements.namedItem('end')?.value;
@@ -51,6 +51,7 @@
                     }
                 ">
                 <input type="hidden" name="appFilter[DateBetween]" x-ref="dateBetween">
+                <x-admin.form-input name="q" type="search" label="Rechercher" :value="$search" placeholder="Numéro ou fournisseur" class="sm:w-96" />
                 <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
                     <x-admin.form-select2 name="appFilter[GetProvider]" label="Fournisseur" :options="$providers->pluck('entreprise', 'id')->all()" :value="(string) ($filters['GetProvider'] ?? '')" placeholder="Tous les fournisseurs" />
                     <x-admin.form-select name="appFilter[GetCompany]" id="filter-company" label="Société" :options="$companies->pluck('name', 'id')->all()" :value="(string) ($filters['GetCompany'] ?? '')" placeholder="Toutes les sociétés" />
@@ -58,9 +59,9 @@
                     <x-admin.date-picker name="end" label="Au" :value="$dateEnd" />
                 </div>
                 <div class="flex flex-wrap items-center gap-3">
-                    <x-admin.button type="submit" variant="secondary" icon="filter">Filtrer</x-admin.button>
+                    <x-admin.button type="submit" variant="secondary" icon="search">Rechercher</x-admin.button>
                     @if ($hasFilters)
-                        <x-admin.button href="{{ route('commercial:bcommandes.index') }}" variant="ghost">Effacer les filtres</x-admin.button>
+                        <x-admin.button href="{{ route('commercial:bcommandes.index') }}" variant="ghost">Effacer</x-admin.button>
                     @endif
                 </div>
             </form>
@@ -68,7 +69,7 @@
             <nav class="flex flex-wrap gap-2 border-t border-line pt-4" aria-label="Périodes">
                 @foreach ($periods as $period)
                     @php($isActive = array_intersect_assoc(array_map('strval', $period['filter']), array_map('strval', $filters)) === array_map('strval', $period['filter']))
-                    <x-admin.button href="{{ route('commercial:bcommandes.index', ['appFilter' => [...$kept, ...$period['filter']]]) }}" size="sm" :variant="$isActive ? 'primary' : 'secondary'" :aria-current="$isActive ? 'true' : null">{{ $period['label'] }}</x-admin.button>
+                    <x-admin.button href="{{ route('commercial:bcommandes.index', array_filter(['q' => $search, 'appFilter' => [...$kept, ...$period['filter']]])) }}" size="sm" :variant="$isActive ? 'primary' : 'secondary'" :aria-current="$isActive ? 'true' : null">{{ $period['label'] }}</x-admin.button>
                 @endforeach
             </nav>
         </section>
@@ -79,8 +80,8 @@
             @if ($commandes->isEmpty())
                 <div class="admin-card">
                     @if ($hasFilters)
-                        <x-admin.empty-state icon="filter" title="Aucun résultat" description="Aucun bon de commande ne correspond à ces filtres.">
-                            <x-admin.button href="{{ route('commercial:bcommandes.index') }}" variant="secondary">Effacer les filtres</x-admin.button>
+                        <x-admin.empty-state icon="search" title="Aucun résultat" description="Aucun bon de commande ne correspond à ces critères.">
+                            <x-admin.button href="{{ route('commercial:bcommandes.index') }}" variant="secondary">Tout afficher</x-admin.button>
                         </x-admin.empty-state>
                     @else
                         <x-admin.empty-state icon="list" title="Aucun bon de commande" description="Aucun bon de commande n’a encore été créé." />

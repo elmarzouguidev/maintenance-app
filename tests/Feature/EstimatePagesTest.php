@@ -209,3 +209,16 @@ it('serves the estimate PDF with and without the letterhead', function () {
             ->assertHeader('Content-Type', 'application/pdf');
     }
 });
+
+it('searches the estimates by number or client', function () {
+    $other = Client::factory()->create(['entreprise' => 'Benali Froid'])->refresh();
+    makeEstimate($this->companyId, $this->client->id, '00010');
+    makeEstimate($this->companyId, $other->id, '00011');
+
+    foreach (['benali', 'DEV-00011'] as $search) {
+        $this->get(route('commercial:estimates.index', ['q' => $search]))
+            ->assertOk()
+            ->assertSee('>00011</a>', false)
+            ->assertDontSee('>00010</a>', false);
+    }
+});

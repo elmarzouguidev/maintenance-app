@@ -133,3 +133,16 @@ it('serves the credit note PDF with and without the letterhead', function () {
             ->assertHeader('Content-Type', 'application/pdf');
     }
 });
+
+it('searches the credit notes by number or client', function () {
+    $other = Client::factory()->create(['entreprise' => 'Benali Froid'])->refresh();
+    makeAvoir($this->companyId, $this->client->id, $this->invoiceId, '00010');
+    makeAvoir($this->companyId, $other->id, $this->invoiceId, '00011');
+
+    foreach (['benali', 'AV-00011'] as $search) {
+        $this->get(route('commercial:invoices.index.avoir', ['q' => $search]))
+            ->assertOk()
+            ->assertSee('AV-00011')
+            ->assertDontSee('AV-00010');
+    }
+});

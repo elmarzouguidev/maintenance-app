@@ -16,6 +16,7 @@ use App\Models\Finance\Invoice;
 use App\Models\Finance\InvoiceAvoir;
 use App\Repositories\Client\ClientInterface;
 use App\Services\Commercial\Taxes\TVACalulator;
+use App\Support\ListSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -27,38 +28,32 @@ class InvoiceAvoirController extends Controller
 
     use TVACalulator;
 
+    /**
+     * The credit notes, newest first: the search (?q=, InvoiceAvoir::searchColumns()) and the
+     * appFilter[...] filters, paginated.
+     */
     public function index()
     {
-        if (request()->has('appFilter') && request()->filled('appFilter')) {
-            $invoices = QueryBuilder::for(InvoiceAvoir::class)
-                ->allowedFilters(
-                    // 'company_id'
-                    // AllowedFilter::exact('etat')
-                    AllowedFilter::scope('GetInvoiceAvoirDate', 'filters_date_invoice_avoir'),
-                    AllowedFilter::scope('GetCompany', 'filters_companies'),
-                    AllowedFilter::scope('GetClient', 'filters_clients'),
-                    AllowedFilter::scope('GetStatus', 'filters_status'),
-                    AllowedFilter::scope('DateBetween', 'filters_date'),
-                    AllowedFilter::scope('GetPeriod', 'filters_periods'),
+        $search = ListSearch::term();
 
-                )
-                ->with(['company', 'client'])
-                ->latest()
-                ->paginate(self::INVOICES_PER_PAGE)
-                ->withQueryString();
-            // ->appends(request()->query());
-            // ->get();
-        } else {
-            $invoices = InvoiceAvoir::with(['company:id,name,logo', 'client:id,entreprise,email', 'client.emails'])
-                ->latest()
-                ->paginate(self::INVOICES_PER_PAGE)
-                ->withQueryString();
-        }
+        $invoices = QueryBuilder::for(InvoiceAvoir::query()->search($search))
+            ->allowedFilters(
+                AllowedFilter::scope('GetInvoiceAvoirDate', 'filters_date_invoice_avoir'),
+                AllowedFilter::scope('GetCompany', 'filters_companies'),
+                AllowedFilter::scope('GetClient', 'filters_clients'),
+                AllowedFilter::scope('GetStatus', 'filters_status'),
+                AllowedFilter::scope('DateBetween', 'filters_date'),
+                AllowedFilter::scope('GetPeriod', 'filters_periods'),
+            )
+            ->with(['company:id,name,logo', 'client:id,entreprise,email', 'client.emails'])
+            ->latest()
+            ->paginate(self::INVOICES_PER_PAGE)
+            ->withQueryString();
+
         $clients = app(ClientInterface::class)->getClients(['id', 'uuid', 'entreprise', 'contact']);
-
         $companies = Company::select(['id', 'name', 'uuid'])->get();
 
-        return view('theme.pages.Commercial.InvoiceAvoir.__datatable.index', compact('invoices', 'clients', 'companies'));
+        return view('theme.pages.Commercial.InvoiceAvoir.__datatable.index', compact('invoices', 'clients', 'companies', 'search'));
     }
 
     public function create()
