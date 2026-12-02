@@ -28,6 +28,19 @@
 - Checks: links, tokens ("kit only") and leaks.
 - Docs: `README.md`, `REFERENCE.md` (first version), `BRANDING.md`.
 
+### Dark mode (2026-12-02)
+
+- Theme: a dark value for every design-system token (`:root[data-theme="dark"]` in `theme/theme.css`: surfaces, text, status, charts, overlay shadow, `color-scheme: dark`) and a `dark:` custom variant for exceptions.
+- Brand: optional `colorsDark` in `brand.json`, generated into a `:root[data-theme="dark"]` block of `brand.css`. The defaults use a light brand and accent with dark `on-accent` text.
+- Laravel:
+  - `layouts/partials/theme-head.blade.php` applies the Clair / Sombre / Système choice (localStorage, default Système) before the first paint;
+  - new component `x-admin.theme-toggle`, shown in the tenant and platform topbars;
+  - new Alpine data `adminTheme`;
+  - new icons `sun`, `moon` and `computer-desktop`.
+- Platform layout: the context band is `bg-brand` (was `bg-brand-deep`), so all of its text sits on `brand` + `on-accent`.
+- Gallery: `static/assets/theme.js` (generated from the partial) in every page, a theme switch in the top bar, and the toggle in the layout pages.
+- Docs: REFERENCE.md section 3 "Dark mode", BRANDING.md "Dark shades", INSTALL.md section 3.
+
 ### To come
 
 - Phase 3: tenant screens.

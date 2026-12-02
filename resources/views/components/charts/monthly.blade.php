@@ -4,7 +4,7 @@
     component): colours come from the kit tokens at runtime, the series in chart-1, axis text in
     fg-muted, the grid in line, marker rings in the card surface. One series needs no legend: the
     card title names it. The data is also given as a table ("Voir les données"), as the kit's chart
-    rule asks. $chart: ['title' => string, 'type' => 'line'|'bar', 'labels' => list<string>, 'values' => list<float>].
+    rule asks. On a theme change (ui-theme-changed) the colours are read again from the tokens. $chart: ['title' => string, 'type' => 'line'|'bar', 'labels' => list<string>, 'values' => list<float>].
 --}}
 @props(['chart'])
 @php($chartId = 'chart-'.\Illuminate\Support\Str::slug($chart['title']))
@@ -48,34 +48,42 @@
         <script>
             (function() {
                 const element = document.getElementById(@js($chartId));
-                const styles = getComputedStyle(element);
-                const seriesColour = getComputedStyle(element.querySelector('[data-series-colour]')).color;
-                const surface = getComputedStyle(element.closest('.admin-card')).backgroundColor;
                 const isLine = @js($chart['type'] === 'line');
                 const number = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                const amount = (value) => number.format(value) + ' ' + @js(\App\Support\UiKit\Format::$currency);
+                const amount = (value) => number.format(value) + ' ' + @js(\App\Support\UiKit\Format::$currency);
 
-                new ApexCharts(element, {
-                    chart: {
-                        type: @js($chart['type']),
-                        height: 300,
-                        fontFamily: styles.fontFamily,
-                        foreColor: styles.color,
-                        toolbar: { show: false },
-                        zoom: { enabled: false },
-                    },
-                    series: [{ name: @js($chart['title']), data: @js($chart['values']) }],
-                    xaxis: { categories: @js($chart['labels']), axisBorder: { color: styles.borderTopColor }, axisTicks: { show: false } },
-                    yaxis: { labels: { formatter: amount } },
-                    colors: [seriesColour],
-                    dataLabels: { enabled: false },
-                    legend: { show: false },
-                    stroke: { width: isLine ? 2 : 0, curve: 'smooth' },
-                    markers: { size: isLine ? 4 : 0, strokeColors: surface, strokeWidth: 2, hover: { sizeOffset: 2 } },
-                    plotOptions: { bar: { borderRadius: 4, borderRadiusApplication: 'end', columnWidth: '50%' } },
-                    grid: { borderColor: styles.borderTopColor, xaxis: { lines: { show: false } } },
-                    tooltip: { y: { formatter: amount } },
-                }).render();
+                // Colours from the kit tokens, read again when the theme changes.
+                const options = () => {
+                    const styles = getComputedStyle(element);
+                    const seriesColour = getComputedStyle(element.querySelector('[data-series-colour]')).color;
+                    const surface = getComputedStyle(element.closest('.admin-card')).backgroundColor;
+
+                    return {
+                        chart: {
+                            type: @js($chart['type']),
+                            height: 300,
+                            fontFamily: styles.fontFamily,
+                            foreColor: styles.color,
+                            toolbar: { show: false },
+                            zoom: { enabled: false },
+                        },
+                        series: [{ name: @js($chart['title']), data: @js($chart['values']) }],
+                        xaxis: { categories: @js($chart['labels']), axisBorder: { color: styles.borderTopColor }, axisTicks: { show: false } },
+                        yaxis: { labels: { formatter: amount } },
+                        colors: [seriesColour],
+                        dataLabels: { enabled: false },
+                        legend: { show: false },
+                        stroke: { width: isLine ? 2 : 0, curve: 'smooth' },
+                        markers: { size: isLine ? 4 : 0, strokeColors: surface, strokeWidth: 2, hover: { sizeOffset: 2 } },
+                        plotOptions: { bar: { borderRadius: 4, borderRadiusApplication: 'end', columnWidth: '50%' } },
+                        grid: { borderColor: styles.borderTopColor, xaxis: { lines: { show: false } } },
+                        tooltip: { theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light', y: { formatter: amount } },
+                    };
+                };
+
+                const chart = new ApexCharts(element, options());
+                chart.render();
+                window.addEventListener('ui-theme-changed', () => chart.updateOptions(options(), false, false));
             })();
         </script>
     @endpush

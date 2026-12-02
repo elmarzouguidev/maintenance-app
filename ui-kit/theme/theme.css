@@ -70,13 +70,70 @@
   --radius-control: 0.375rem;
   --radius-panel: 0.625rem;
 
-  /* Elevation: overlays only (dropdowns, popovers, dialogs, sheets), never panels. */
-  --shadow-overlay: 0 1px 2px rgb(20 17 31 / 0.06), 0 8px 24px rgb(20 17 31 / 0.12);
+  /* Elevation: overlays only (dropdowns, popovers, dialogs, sheets), never panels. Its colours
+     are variables (below), so the dark theme can change them: the shadow-overlay utility copies
+     this value, var() references included. */
+  --shadow-overlay: 0 1px 2px var(--overlay-shadow-near), 0 8px 24px var(--overlay-shadow-far);
 
   /* Motion. */
   --ease-out-ui: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
+}
+
+/*
+ * Dark theme: <html data-theme="dark">, set before the first paint by the layouts' head script
+ * (laravel/layouts/partials/theme-head.blade.php) from the Clair / Sombre / Système choice.
+ * Same tokens, dark values, same contrast rules as the light theme (text >= 4.5:1 on canvas,
+ * surface and surface-muted; control borders and focus >= 3:1; status strong on soft
+ * >= 4.5:1). The brand shades (accent, focus…) come from brand.json "colorsDark".
+ * Use the dark: variant only for an exception the tokens cannot express.
+ */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* The overlay shadow's colours (--shadow-overlay above), outside @theme: no utilities. */
+:root {
+  --overlay-shadow-near: rgb(20 17 31 / 0.06);
+  --overlay-shadow-far: rgb(20 17 31 / 0.12);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-canvas: #121119;
+  --color-surface: #1b1925;
+  --color-surface-muted: #25222f;
+  --color-line: #322f3d;
+  --color-line-strong: #77718c;
+  --color-fg: #ecebf2;
+  --color-fg-muted: #a9a4ba;
+
+  --color-status-success: #4cc98c;
+  --color-status-success-soft: #13291e;
+  --color-status-success-strong: #9de4c0;
+  --color-status-warning: #efb03f;
+  --color-status-warning-soft: #2e220d;
+  --color-status-warning-strong: #f6d28f;
+  --color-status-danger: #f47b72;
+  --color-status-danger-soft: #36171a;
+  --color-status-danger-strong: #f9b0aa;
+  --color-status-info: #6faaf1;
+  --color-status-info-soft: #14233a;
+  --color-status-info-strong: #accdf7;
+  --color-status-neutral: #a4abb8;
+  --color-status-neutral-soft: #262832;
+  --color-status-neutral-strong: #d5d9e1;
+
+  /* Same hues and order as the light palette, lighter: every slot >= 3:1 on the surface. */
+  --color-chart-1: #a585ef;
+  --color-chart-2: #f28a5d;
+  --color-chart-3: #3fcf98;
+  --color-chart-4: #64a5f2;
+  --color-chart-5: #f29dc3;
+  --color-chart-6: #f2bf47;
+
+  --overlay-shadow-near: rgb(0 0 0 / 0.4);
+  --overlay-shadow-far: rgb(0 0 0 / 0.5);
 }
 
 @layer base {

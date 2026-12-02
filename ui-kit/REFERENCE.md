@@ -70,6 +70,17 @@ Use the token utilities (`bg-*`, `text-*`, `border-*`, `outline-*`, `fill-*`). G
 | Status | `status-{success,warning,danger,info,neutral}` + `-soft`, `-strong` | Meaning only: badges, alerts, stat markers, danger buttons. Text on a soft background uses `-strong`. |
 | Charts | `chart-1` … `chart-6` | Series identity only, fixed order, never cycled, never a status. Slots 3, 5 and 6 are below 3:1 on the surface: label them directly or add a table view. |
 
+### Dark mode
+
+Two themes share the same tokens: `<html data-theme="light">` (the `@theme` values) and `<html data-theme="dark">` (dark values: `theme/theme.css` for the design-system tokens, `brand.json` `colorsDark` for the brand tokens, BRANDING.md). A page built with tokens only is dark-ready without a single extra class.
+
+- **Choice.** Clair / Sombre / Système, from `x-admin.theme-toggle` in the tenant and platform topbars. Kept in the browser (`localStorage` key `ui-kit-theme`; no entry = Système). Système follows `prefers-color-scheme`, live.
+- **No flash.** `laravel/layouts/partials/theme-head.blade.php` sets `data-theme` before the first paint. Every standalone page (the layouts, error pages) includes it in `<head>`, before the stylesheet. The gallery loads the same script as `static/assets/theme.js` and has a theme switch in its top bar.
+- **Same contrast rules in both themes** (section 8). On dark surfaces `brand` and `accent` turn light and `on-accent` turns dark, so text on a `brand`, `accent` or `status-danger` fill is always `on-accent`. `brand-deep` and the sidebar tokens stay dark in both themes: never put `on-accent` text on them.
+- **`dark:` variant.** It exists (`dark:` = under `data-theme="dark"`) for the rare case the tokens cannot express, such as an image that needs another treatment. Never for colours: a `dark:bg-…` next to a token means the token is wrong.
+- **Widgets that draw their own colours** (charts, rich-text editors): read the theme from `window.uiKitTheme.theme()` and the colours from the CSS variables (`getComputedStyle(document.documentElement).getPropertyValue('--color-fg')`), and redraw on the `ui-theme-changed` window event (detail `{ theme, choice }`).
+- **Not themed:** PDF documents and e-mails stay light (print and mail clients).
+
 ### Typography
 
 One family (`font-sans`, from the brand). Weights 400, 500 (`font-medium`) and 600 (`font-semibold`) only.
@@ -243,7 +254,9 @@ All fields share `x-admin.form.field`: a visible label, a red `*` when required,
 
 The sidebar groups (`adminNavGroups`), the light platform navigation, the section tabs and the tab buttons are documented on the same page.
 
-**`x-admin.icon`**: one of the 51 inline Heroicons (`static/foundations/icons.html`). Decorative by default; pass `label` only when the icon alone carries meaning.
+**`x-admin.theme-toggle`**: the theme switch of the topbar (Clair / Sombre / Système; section 3, Dark mode). The button shows the current choice; the menu marks it with `aria-current="true"` and a check. No props; extra classes go on the wrapper (the platform layout passes `ms-auto`). Alpine data `adminTheme`. Gallery: the layout pages.
+
+**`x-admin.icon`**: one of the 54 inline Heroicons (`static/foundations/icons.html`). Decorative by default; pass `label` only when the icon alone carries meaning.
 
 **`x-admin.guest-heading`**: the logo, eyebrow, title and description of guest pages. Props: `title`, `eyebrow`, `description`, `logo`.
 
@@ -283,6 +296,8 @@ Layouts make no permission decision. Pass only what the user may see:
 - `$headerNotifications`, `$accountMenu`, `$logoutAction`.
 
 The data shapes are documented at the top of each layout file.
+
+Each layout includes `layouts/partials/theme-head.blade.php` in `<head>` (dark mode, section 3), and the tenant and platform topbars show `x-admin.theme-toggle`.
 
 ## 5. Status badges: the single mapping
 
@@ -326,7 +341,7 @@ The list, detail, form, wizard, dashboard, field, settings, empty, error, destru
 
 ## 8. Accessibility rules (WCAG 2.2 AA)
 
-- **Contrast.** Text uses `fg` or `fg-muted` on `surface` or `canvas`; text on soft status backgrounds uses `-strong`. Control borders use `line-strong` (at least 3:1).
+- **Contrast.** Text uses `fg` or `fg-muted` on `surface` or `canvas`; text on soft status backgrounds uses `-strong`. Control borders use `line-strong` (at least 3:1). The same thresholds hold in the dark theme (section 3, Dark mode).
 - **Focus.** Visible focus everywhere: the kit classes carry `focus-visible:outline-2 outline-focus`. Never remove an outline.
 - **Keyboard.** Everything works with the keyboard:
   - menus close on Escape and return focus;
@@ -383,6 +398,7 @@ Directional icons in breadcrumbs flip with `rtl:rotate-180`. The drawer slides f
 | A hairline-sectioned detail page | Stacked shadowed cards |
 | `<x-admin.icon-button icon="trash" label="Supprimer" />` | An icon button without a label |
 | A disabled delete with its reason (`refusal`) | Hiding an action the user expects |
+| Tokens only: the dark theme comes with them | `dark:bg-…` or `dark:text-…` next to a token |
 
 ### Do not use (removed from the kit)
 

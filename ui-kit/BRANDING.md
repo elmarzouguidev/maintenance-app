@@ -23,6 +23,7 @@ The build regenerates every output from `brand.json`. Never edit the generated f
 | `logo.generate` | `true`: the build draws neutral placeholder logos from `colors.brand` and `initial`. `false`: keep your own files. | `brand/logo.svg`, `logo-mark.svg`, `favicon.svg` |
 | `logo.logo`, `logo.logoMark`, `logo.favicon` | File names of the wide logo, the square mark (sidebar, guest pages, apple-touch-icon) and the favicon, in `brand/` | `brand.php` paths, copies in `static/assets/brand/` |
 | `colors.*` | The brand colour tokens (table below) | `brand/brand.css` (`@theme`), then `static/assets/kit.css` |
+| `colorsDark.*` | Optional: the brand colour tokens that change in the dark theme (same keys as `colors`; "Dark shades" below) | `brand/brand.css` (`:root[data-theme="dark"]`), then `static/assets/kit.css` |
 | `font.family`, `font.stack`, `font.faces` | Font family, fallback stack and `@font-face` files (relative to `brand/`) | `brand/brand.css` |
 
 ## Colour tokens
@@ -31,8 +32,8 @@ Only these tokens are brand tokens. The surfaces, text, status and chart tokens 
 
 | `brand.json` key | Token | Role | Default |
 | --- | --- | --- | --- |
-| `brand` | `--color-brand` | Shell colour: platform chip, avatars, primary stat marker, theme-color | dark violet-navy |
-| `brandDeep` | `--color-brand-deep` | Darkest shade: platform context band, overlay backdrops (at 50 %) | near black |
+| `brand` | `--color-brand` | Shell colour: platform chip and context band, avatars, primary stat marker, theme-color | dark violet-navy |
+| `brandDeep` | `--color-brand-deep` | Darkest shade: overlay backdrops (at 50 %) | near black |
 | `accent` | `--color-accent` | **Primary action, focus, selection** | violet |
 | `accentHover` | `--color-accent-hover` | Primary action on hover (about 10 % darker) | |
 | `accentSoft` | `--color-accent-soft` | Selected background (very light tint) | |
@@ -54,6 +55,20 @@ Only these tokens are brand tokens. The surfaces, text, status and chart tokens 
 - `focus` against `surface` (white) and `canvas`: at least 3:1.
 
 The chart palette (`chart-1` … `chart-6`) is validated as a set for colour-vision deficiencies. `chart-1` equals the default accent; if you change it, re-validate the whole set.
+
+### Dark shades (`colorsDark`)
+
+The dark theme (REFERENCE.md, section 3, Dark mode) redefines the surfaces, text, status and chart tokens in `theme/theme.css`. The brand tokens that must change on dark surfaces come from `colorsDark`. It has the same keys as `colors`; list only the ones that change. Keys starting with `$` are comments, and an unknown key fails the build.
+
+On a dark surface one colour cannot be both readable text and a background for white text. So in the dark theme `brand` and `accent` turn light, and `onAccent` turns dark. The kit's defaults override `brand`, `accent`, `accentHover`, `accentSoft`, `accentStrong`, `onAccent` and `focus`.
+
+`brandDeep` (the backdrops) and the sidebar keys stay as they are: the sidebar is already dark.
+
+**Dark contrast checklist** (dark `surface` #1b1925, `surface-muted` #25222f, `canvas` #121119):
+- `onAccent` on `accent`, `accentHover`, `brand` and the dark `status-danger`: at least 4.5:1;
+- `accent` and `brand` as text on the three dark surfaces: at least 4.5:1;
+- `accentStrong` on `accentSoft`: at least 4.5:1;
+- `focus` against the dark `surface` and `canvas`: at least 3:1.
 
 ## Fonts
 

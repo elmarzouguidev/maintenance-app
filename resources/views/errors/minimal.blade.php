@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 {{--
     Error pages (401, 403, 404, 419, 429, 500, 503) on the UI kit: the guest page structure as a
-    standalone document, like the maintenance page. CSS only (resources/css/ui-kit.css), no
-    JavaScript and no session, so it renders even when the app is failing.
+    standalone document, like the maintenance page. CSS only (resources/css/ui-kit.css) and the
+    inline theme script (light / dark), no app JavaScript and no session, so it renders even
+    when the app is failing.
     Sections: title, code, message, and optionally details (below the message) and actions.
 --}}
 <html lang="fr">
@@ -14,6 +15,7 @@
 
     <title>@yield('title') - {{ config('brand.name') }}</title>
 
+    @include('layouts.partials.theme-head')
     @include('layouts.partials.favicon')
 
     @vite(['resources/css/ui-kit.css'])

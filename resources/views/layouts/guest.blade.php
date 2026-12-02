@@ -12,6 +12,7 @@
 
     <title>@yield('title', 'Connexion') - {{ config('brand.name') }}</title>
 
+    @include('layouts.partials.theme-head')
     @include('layouts.partials.favicon')
 
     <meta name="robots" content="noindex, nofollow" />

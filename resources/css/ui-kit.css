@@ -1,6 +1,7 @@
 /*
  * UI kit entry (ui-kit/laravel/INSTALL.md), loaded by the kit layouts in resources/views/layouts
- * and the maintenance page: every screen of the app.
+ * and the maintenance page: every screen of the app. Light and dark themes come from the kit
+ * tokens (ui-kit/REFERENCE.md, "Dark mode"); dark: means <html data-theme="dark">.
  */
 @import "tailwindcss" source(none);
 @import "../../ui-kit/theme/theme.css";
@@ -20,9 +21,3 @@
 @source not "../views/theme/estimates_template";
 @source not "../views/theme/bons_template";
 @source not "../views/theme/pages/Ticket/__pdf";
-
-/*
- * The kit has no dark theme. Some scanned views carry dark: utilities; keep them off unless a
- * .dark class is set, so an OS dark mode never darkens parts of a light page.
- */
-@custom-variant dark (&:where(.dark, .dark *));

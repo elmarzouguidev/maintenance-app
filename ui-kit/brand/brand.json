@@ -33,17 +33,51 @@
         "sidebarHover": "rgb(255 255 255 / 0.05)",
         "sidebarActive": "rgb(255 255 255 / 0.08)"
     },
+    "colorsDark": {
+        "$comment": "Dark theme shades (REFERENCE.md, Dark mode). Brand and accent turn light with dark on-accent text: on a dark surface one colour cannot be both readable text and a background for white text. brandDeep (backdrops) and the sidebar stay as they are.",
+        "brand": "#cdbdf3",
+        "accent": "#b69cf1",
+        "accentHover": "#c6b2f5",
+        "accentSoft": "#2d2444",
+        "accentStrong": "#ddcffb",
+        "onAccent": "#1b1230",
+        "focus": "#c3abf5"
+    },
     "font": {
         "family": "Figtree",
         "stack": "Figtree, ui-sans-serif, system-ui, sans-serif",
         "licence": "SIL Open Font License 1.1 (fonts/figtree/OFL.txt)",
         "faces": [
-            { "weight": 400, "file": "fonts/figtree/figtree-latin-400-normal.woff2", "unicodeRange": "latin" },
-            { "weight": 400, "file": "fonts/figtree/figtree-latin-ext-400-normal.woff2", "unicodeRange": "latin-ext" },
-            { "weight": 500, "file": "fonts/figtree/figtree-latin-500-normal.woff2", "unicodeRange": "latin" },
-            { "weight": 500, "file": "fonts/figtree/figtree-latin-ext-500-normal.woff2", "unicodeRange": "latin-ext" },
-            { "weight": 600, "file": "fonts/figtree/figtree-latin-600-normal.woff2", "unicodeRange": "latin" },
-            { "weight": 600, "file": "fonts/figtree/figtree-latin-ext-600-normal.woff2", "unicodeRange": "latin-ext" }
+            {
+                "weight": 400,
+                "file": "fonts/figtree/figtree-latin-400-normal.woff2",
+                "unicodeRange": "latin"
+            },
+            {
+                "weight": 400,
+                "file": "fonts/figtree/figtree-latin-ext-400-normal.woff2",
+                "unicodeRange": "latin-ext"
+            },
+            {
+                "weight": 500,
+                "file": "fonts/figtree/figtree-latin-500-normal.woff2",
+                "unicodeRange": "latin"
+            },
+            {
+                "weight": 500,
+                "file": "fonts/figtree/figtree-latin-ext-500-normal.woff2",
+                "unicodeRange": "latin-ext"
+            },
+            {
+                "weight": 600,
+                "file": "fonts/figtree/figtree-latin-600-normal.woff2",
+                "unicodeRange": "latin"
+            },
+            {
+                "weight": 600,
+                "file": "fonts/figtree/figtree-latin-ext-600-normal.woff2",
+                "unicodeRange": "latin-ext"
+            }
         ]
     }
 }

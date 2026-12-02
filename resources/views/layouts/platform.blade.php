@@ -7,6 +7,7 @@
     <meta name="robots" content="noindex, nofollow" />
     <title>@yield('title', 'Plateforme') - Plateforme {{ config('brand.name') }}</title>
 
+    @include('layouts.partials.theme-head')
     @include('layouts.partials.favicon')
 
     @vite(['resources/css/ui-kit.css', 'resources/js/app.js'])
@@ -36,7 +37,7 @@
 
 <body class="admin-body font-sans" x-data="{ profileOpen: false }">
     {{-- Context band: always visible, says where you are. --}}
-    <div class="bg-brand-deep text-on-accent">
+    <div class="bg-brand text-on-accent">
         <div class="flex min-h-9 items-center gap-2 px-4 text-caption lg:px-6">
             <x-admin.icon name="shield" class="size-4 shrink-0" />
             <p class="min-w-0 truncate"><span class="font-semibold">Plateforme {{ config('brand.name') }}</span><span class="opacity-80"> · administration de toutes les organisations, hors espace agence</span></p>
@@ -75,8 +76,10 @@
                         Plateforme
                     </span>
 
+                    <x-admin.theme-toggle class="ms-auto" />
+
                     {{-- Account menu --}}
-                    <div class="relative ms-auto" @keydown.escape="if (profileOpen) { profileOpen = false; $refs.profileButton.focus() }">
+                    <div class="relative" @keydown.escape="if (profileOpen) { profileOpen = false; $refs.profileButton.focus() }">
                         <button type="button" x-ref="profileButton" class="admin-button admin-button-ghost admin-button-md gap-2 px-1.5"
                             x-on:click="profileOpen = ! profileOpen" aria-haspopup="true" :aria-expanded="profileOpen.toString()">
                             <span class="flex size-8 items-center justify-center rounded-full bg-brand text-caption font-semibold text-on-accent" aria-hidden="true">{{ $initial }}</span>

@@ -11,7 +11,8 @@
  *   3. brand/*.svg       neutral placeholder logos, when brand.json "logo.generate" is true.
  *   4. static/assets/    brand.js, brand logos, fonts and images for the static gallery.
  *   5. static/assets/kit.js   kit runtime + the Alpine components of laravel/js + Alpine.
- *   6. static/assets/kit.css  Tailwind CSS v4 build of theme/theme.css over static/ and laravel/.
+ *   6. static/assets/theme.js the light/dark head script of laravel/layouts/partials/theme-head.blade.php.
+ *   7. static/assets/kit.css  Tailwind CSS v4 build of theme/theme.css over static/ and laravel/.
  *
  * No network and no app build: everything stays inside ui-kit/.
  */
@@ -85,6 +86,17 @@ function buildBrandCss() {
 
     const tokens = Object.entries(COLOR_TOKENS).map(([key, variable]) => `  ${variable}: ${brand.colors[key]};`);
 
+    // Optional dark shades (dark theme: <html data-theme="dark">, REFERENCE.md "Dark mode").
+    const darkColors = Object.fromEntries(Object.entries(brand.colorsDark ?? {}).filter(([key]) => !key.startsWith('$')));
+    const unknownDark = Object.keys(darkColors).filter((key) => !COLOR_TOKENS[key]);
+    if (unknownDark.length) {
+        throw new Error(`brand.json: unknown colorsDark keys: ${unknownDark.join(', ')}`);
+    }
+    const darkTokens = Object.entries(darkColors).map(([key, value]) => `  ${COLOR_TOKENS[key]}: ${value};`);
+    const darkBlock = darkTokens.length
+        ? `\n/* Dark theme: the brand colours that change on dark surfaces (brand.json "colorsDark"). */\n:root[data-theme="dark"] {\n${darkTokens.join('\n')}\n}\n`
+        : '';
+
     write('brand/brand.css', `/*
  * Brand tokens of the UI kit. ${GENERATED}
  * Font: ${brand.font.family}, ${brand.font.licence ?? 'see its licence file'}.
@@ -97,7 +109,7 @@ ${faces.join('\n\n')}
 
 ${tokens.join('\n')}
 }
-`);
+${darkBlock}`);
 }
 
 // 2. brand/brand.php
@@ -207,7 +219,20 @@ function buildKitJs() {
     ].join('\n\n'));
 }
 
-// 6. static/assets/kit.css
+// 6. static/assets/theme.js: the layouts' head script, so the gallery switches themes like the app.
+// Loaded without defer in every gallery page's <head>, before kit.css (no flash).
+function buildThemeJs() {
+    const partial = readFileSync(path('laravel/layouts/partials/theme-head.blade.php'), 'utf8');
+    const script = partial.match(/<script>\n([\s\S]*?)\n<\/script>/);
+    if (!script) {
+        throw new Error('laravel/layouts/partials/theme-head.blade.php: no <script> block.');
+    }
+
+    const body = script[1].split('\n').map((line) => line.replace(/^ {4}/, '')).join('\n');
+    write('static/assets/theme.js', `/* Generated from laravel/layouts/partials/theme-head.blade.php by \`npm run build\`: edit that partial, never this file. */\n${body}\n`);
+}
+
+// 7. static/assets/kit.css
 function buildKitCss() {
     const cli = path('node_modules/.bin/tailwindcss');
     if (!existsSync(cli)) {
@@ -222,5 +247,6 @@ buildBrandPhp();
 buildLogos();
 buildStaticAssets();
 buildKitJs();
+buildThemeJs();
 buildKitCss();
 console.log(`Built the kit for "${brand.name}".`);

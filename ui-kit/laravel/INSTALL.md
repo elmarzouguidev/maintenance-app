@@ -38,7 +38,7 @@ In `resources/js/app.js`:
 import Alpine from 'alpinejs';
 import { registerUiKit } from '../../ui-kit/laravel/js/index.js';
 
-registerUiKit(Alpine);   // adminNavGroups, adminSelect2
+registerUiKit(Alpine);   // adminNavGroups, adminSelect2, adminTheme
 window.Alpine = Alpine;
 Alpine.start();
 ```
@@ -46,6 +46,8 @@ Alpine.start();
 The date picker, the file upload and the vehicle condition map carry their own scripts:
 - the date picker's script is `layouts/date_picker_js.blade.php`, included by the tenant layout. Include it yourself if another layout uses `x-admin.date-picker`;
 - the other two ship their scripts inside the component.
+
+The light / dark theme is applied by `layouts/partials/theme-head.blade.php`, an inline script in `<head>` that must run before the first paint, not by `app.js`. The kit layouts include it. A standalone page (an error page, a maintenance page) includes it too: `@include('layouts.partials.theme-head')` in `<head>`, before the stylesheet.
 
 `vite.config.js` keeps its usual inputs: `resources/css/app.css` and `resources/js/app.js` (the kit layouts call `@vite` with these two).
 

@@ -33,6 +33,7 @@
     <title>@yield('title', 'Espace agence') - {{ config('brand.name') }}</title>
     <meta name="robots" content="noindex, nofollow" />
 
+    @include('layouts.partials.theme-head')
     @include('layouts.partials.favicon')
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -128,6 +129,8 @@
                             </form>
                             <x-admin.icon-button icon="search" label="Rechercher" href="{{ $searchAction }}" class="md:hidden" />
                         @endif
+
+                        <x-admin.theme-toggle />
 
                         {{-- Notifications --}}
                         <div class="relative" @keydown.escape="if (notificationsOpen) { notificationsOpen = false; $refs.notificationsButton.focus() }">

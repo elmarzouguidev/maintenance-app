@@ -77,3 +77,14 @@
   --color-sidebar-hover: rgb(255 255 255 / 0.05);
   --color-sidebar-active: rgb(255 255 255 / 0.08);
 }
+
+/* Dark theme: the brand colours that change on dark surfaces (brand.json "colorsDark"). */
+:root[data-theme="dark"] {
+  --color-brand: #cdbdf3;
+  --color-accent: #b69cf1;
+  --color-accent-hover: #c6b2f5;
+  --color-accent-soft: #2d2444;
+  --color-accent-strong: #ddcffb;
+  --color-on-accent: #1b1230;
+  --color-focus: #c3abf5;
+}
