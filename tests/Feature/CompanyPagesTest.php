@@ -40,6 +40,20 @@ function makeCompany(string $name = 'CASA MAINTENANCE'): Company
     return Company::findOrFail($id);
 }
 
+it('keeps the signed-in company pages out of browser and shared caches', function () {
+    $company = makeCompany();
+
+    $this->get(route('commercial:companies.index'))
+        ->assertOk()
+        ->assertHeader('Cache-Control', 'no-cache, private')
+        ->assertHeaderMissing('ETag');
+
+    $this->get($company->edit_url)
+        ->assertOk()
+        ->assertHeader('Cache-Control', 'no-cache, private')
+        ->assertHeaderMissing('ETag');
+});
+
 it('lists the companies on the kit layout, without the disabled add button', function () {
     $company = makeCompany();
 

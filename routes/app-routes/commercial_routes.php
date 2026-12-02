@@ -12,19 +12,17 @@ use App\Http\Controllers\Commercial\InvoiceAvoir\InvoiceAvoirController;
 use App\Http\Controllers\Commercial\Provider\ProviderController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware('cache.headers:public;max_age=2628000;etag')->group(function () {
-    Route::group(['prefix' => 'companies'], function () {
-        Route::get('/', [CompanyController::class, 'index'])->can('companies.browse')->name('companies.index');
+Route::group(['prefix' => 'companies'], function () {
+    Route::get('/', [CompanyController::class, 'index'])->can('companies.browse')->name('companies.index');
 
-        Route::get('/create', [CompanyController::class, 'create'])->can('companies.edit')->name('companies.create');
-        Route::post('/create', [CompanyController::class, 'store'])->can('companies.edit')->name('companies.store');
+    Route::get('/create', [CompanyController::class, 'create'])->can('companies.edit')->name('companies.create');
+    Route::post('/create', [CompanyController::class, 'store'])->can('companies.edit')->name('companies.store');
 
-        Route::delete('/', [CompanyController::class, 'destroy'])->can('companies.edit')->name('companies.delete');
+    Route::delete('/', [CompanyController::class, 'destroy'])->can('companies.edit')->name('companies.delete');
 
-        Route::group(['prefix' => 'company'], function () {
-            Route::get('/{company}', [CompanyController::class, 'edit'])->can('companies.edit')->name('companies.edit');
-            Route::post('/{company}', [CompanyController::class, 'update'])->can('companies.edit')->name('companies.update');
-        });
+    Route::group(['prefix' => 'company'], function () {
+        Route::get('/{company}', [CompanyController::class, 'edit'])->can('companies.edit')->name('companies.edit');
+        Route::post('/{company}', [CompanyController::class, 'update'])->can('companies.edit')->name('companies.update');
     });
 });
 
