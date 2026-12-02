@@ -81,19 +81,8 @@
                         <x-admin.detail-item label="Ticket"><span class="tabular-nums">{{ $ticket->code }}</span> · {{ $ticket->article }}</x-admin.detail-item>
                     </dl>
                 @else
-                    <fieldset class="space-y-2 border-t border-line pt-5">
-                        <legend class="admin-form-label">Tickets</legend>
-                        <p x-show="loadingTickets" class="text-small text-fg-muted" role="status">Chargement des tickets…</p>
-                        <p x-show="! loadingTickets && tickets.length === 0" class="text-small text-fg-muted">Choisissez un client : ses tickets en attente de devis s’affichent ici.</p>
-                        <div class="grid gap-2 sm:grid-cols-3 lg:grid-cols-6" x-show="tickets.length > 0" x-cloak>
-                            <template x-for="ticket in tickets" :key="ticket.id">
-                                <label class="flex items-center gap-2 text-body">
-                                    <input type="checkbox" name="tickets[]" class="admin-checkbox" :value="ticket.id" :checked="selectedTickets.includes(String(ticket.id))">
-                                    <span class="tabular-nums" x-text="ticket.code"></span>
-                                </label>
-                            </template>
-                        </div>
-                    </fieldset>
+                    <x-commercial.ticket-picker options-from="tickets" help="Les tickets du client choisi en attente de devis." empty-text="Aucun ticket à ajouter pour ce client." />
+                    <p x-show="loadingTickets" class="text-small text-fg-muted" role="status">Chargement des tickets…</p>
                 @endif
 
                 <x-admin.textarea name="admin_notes" :label="__('estimate.form.admin_note')" rows="2" help="Visible seulement dans l’application." />

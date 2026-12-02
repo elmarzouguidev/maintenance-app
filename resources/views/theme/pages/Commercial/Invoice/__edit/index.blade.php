@@ -16,7 +16,6 @@
         $locked = $invoice->bill_count > 0;
         $paymentModes = ['Espèce', 'Virement', 'Chèque', 'Carte bancaire', 'Lettre de change', 'Prélèvement', 'Virement bancaire'];
         $status = \App\Constants\InvoiceStatus::tryFrom((string) $invoice->status);
-        $attachedTickets = $invoice->tickets->pluck('id')->map(fn ($id) => (string) $id)->all();
     @endphp
 
     <div class="mx-auto w-full max-w-5xl space-y-6"
@@ -92,19 +91,8 @@
                     <x-admin.form-input name="bl_code" label="BL" :value="(string) $invoice->bl_code" />
                 </div>
 
-                @if ($tickets->isNotEmpty())
-                    <fieldset class="space-y-2 border-t border-line pt-5">
-                        <legend class="admin-form-label">Tickets</legend>
-                        <div class="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
-                            @foreach ($tickets as $ticket)
-                                <label class="flex items-center gap-2 text-body">
-                                    <input type="checkbox" name="tickets[]" value="{{ $ticket->id }}" class="admin-checkbox" @checked(in_array((string) $ticket->id, old('tickets', $attachedTickets), true))>
-                                    <a href="{{ route('admin:tickets.single', $ticket->uuid) }}" class="tabular-nums hover:underline">{{ $ticket->is_retour ? $ticket->code_retour : $ticket->code }}</a>
-                                </label>
-                            @endforeach
-                        </div>
-                    </fieldset>
-                @endif
+                <x-commercial.ticket-picker :options="$tickets->map->toPickerOption()->all()" :selected="$invoice->tickets->map->toPickerOption()->all()"
+                    help="Les tickets réparables du client sans facture, et ceux de cette facture." />
 
                 <x-admin.textarea name="admin_notes" :label="__('invoice.form.admin_note')" :value="(string) $invoice->admin_notes" rows="2" />
             </fieldset>

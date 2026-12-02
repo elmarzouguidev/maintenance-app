@@ -12,7 +12,6 @@
     @php
         $paymentModes = ['Espèce', 'Virement', 'Chèque', 'Carte bancaire', 'Lettre de change', 'Prélèvement', 'Virement bancaire'];
         $status = \App\Constants\EstimateStatus::tryFrom((int) $estimate->status);
-        $attachedTickets = $estimate->tickets->pluck('id')->map(fn ($id) => (string) $id)->all();
     @endphp
 
     <div class="mx-auto w-full max-w-5xl space-y-6"
@@ -81,19 +80,8 @@
                     <x-admin.form-select name="payment_mode" :label="__('estimate.form.payment_method')" :options="array_combine($paymentModes, $paymentModes)" :value="(string) $estimate->payment_mode" :placeholder="null" required />
                 </div>
 
-                @if ($tickets->isNotEmpty())
-                    <fieldset class="space-y-2 border-t border-line pt-5">
-                        <legend class="admin-form-label">Tickets</legend>
-                        <div class="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
-                            @foreach ($tickets as $ticket)
-                                <label class="flex items-center gap-2 text-body">
-                                    <input type="checkbox" name="tickets[]" value="{{ $ticket->id }}" class="admin-checkbox" @checked(in_array((string) $ticket->id, array_map('strval', old('tickets', $attachedTickets)), true))>
-                                    <a href="{{ route('admin:tickets.single', $ticket->uuid) }}" class="tabular-nums hover:underline">{{ $ticket->is_retour ? $ticket->code_retour : $ticket->code }}</a>
-                                </label>
-                            @endforeach
-                        </div>
-                    </fieldset>
-                @endif
+                <x-commercial.ticket-picker :options="$tickets->map->toPickerOption()->all()" :selected="$estimate->tickets->map->toPickerOption()->all()"
+                    help="Les tickets du client en attente de devis, et ceux de ce devis." />
 
                 <x-admin.textarea name="admin_notes" :label="__('estimate.form.admin_note')" :value="(string) $estimate->admin_notes" rows="2" />
             </section>

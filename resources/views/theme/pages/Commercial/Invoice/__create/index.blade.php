@@ -94,33 +94,12 @@
                 </div>
 
                 @if ($estimate)
-                    @if ($estimate->tickets->isNotEmpty())
-                        <fieldset class="space-y-2 border-t border-line pt-5">
-                            <legend class="admin-form-label">Tickets du devis</legend>
-                            <div class="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
-                                @foreach ($estimate->tickets as $estimateTicket)
-                                    <label class="flex items-center gap-2 text-body">
-                                        <input type="checkbox" name="tickets[]" value="{{ $estimateTicket->id }}" class="admin-checkbox" @checked(in_array((string) $estimateTicket->id, array_map('strval', old('tickets', $estimate->tickets->pluck('id')->all())), true))>
-                                        <span class="tabular-nums">{{ $estimateTicket->is_retour ? $estimateTicket->code_retour : $estimateTicket->code }}</span>
-                                    </label>
-                                @endforeach
-                            </div>
-                        </fieldset>
-                    @endif
+                    @php($estimateTickets = $estimate->tickets->map->toPickerOption()->all())
+                    <x-commercial.ticket-picker label="Tickets du devis" :options="$estimateTickets"
+                        :selected="collect($estimateTickets)->whereIn('id', array_map('intval', (array) old('tickets', $estimate->tickets->pluck('id')->all())))->values()->all()" />
                 @else
-                <fieldset class="space-y-2 border-t border-line pt-5">
-                    <legend class="admin-form-label">Tickets</legend>
+                    <x-commercial.ticket-picker options-from="tickets" help="Les tickets réparables du client choisi, sans facture." empty-text="Aucun ticket à ajouter pour ce client." />
                     <p x-show="loadingTickets" class="text-small text-fg-muted" role="status">Chargement des tickets…</p>
-                    <p x-show="! loadingTickets && tickets.length === 0" class="text-small text-fg-muted">Choisissez un client : ses tickets réparables, sans facture, s’affichent ici.</p>
-                    <div class="grid gap-2 sm:grid-cols-3 lg:grid-cols-6" x-show="tickets.length > 0" x-cloak>
-                        <template x-for="ticket in tickets" :key="ticket.id">
-                            <label class="flex items-center gap-2 text-body">
-                                <input type="checkbox" name="tickets[]" class="admin-checkbox" :value="ticket.id" :checked="selectedTickets.includes(String(ticket.id))">
-                                <span class="tabular-nums" x-text="ticket.code"></span>
-                            </label>
-                        </template>
-                    </div>
-                </fieldset>
                 @endif
 
                 <x-admin.textarea name="admin_notes" :label="__('invoice.form.admin_note')" rows="2" help="Visible seulement dans l’application." />

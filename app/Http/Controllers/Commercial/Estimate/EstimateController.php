@@ -98,9 +98,9 @@ class EstimateController extends Controller
             ->where('etat', Etat::REPARABLE)
             ->where('status', Status::EN_ATTENTE_DE_DEVIS)
             ->doesntHave('estimates')
-            ->get(['id', 'code']);
+            ->get(['id', 'code', 'code_retour', 'is_retour', 'article']);
 
-        return response()->json($tickets->map(fn (Ticket $ticket): array => ['id' => $ticket->id, 'code' => $ticket->code])->values());
+        return response()->json($tickets->map(fn (Ticket $ticket): array => $ticket->toPickerOption())->values());
     }
 
     /**
@@ -210,14 +210,15 @@ class EstimateController extends Controller
     {
         $this->authorize('update', $estimate);
 
-        $client = $estimate->client()->first();
+        $estimate->load('articles', 'tickets:id,code,uuid,code_retour,is_retour,article', 'histories')->loadCount('invoice', 'tickets');
 
-        $tickets = $client->tickets()
-                // ->whereDoesntHave('invoice')
-                // ->whereDoesntHave('invoices')
-            ->get();
-
-        $estimate->load('articles', 'tickets:id,code,uuid,code_retour,is_retour', 'histories')->loadCount('invoice', 'tickets');
+        // The picker offers the client's tickets waiting for an estimate (none yet), plus this estimate's own.
+        $tickets = Ticket::query()
+            ->where('client_id', $estimate->client_id)
+            ->where(fn ($query) => $query->where(fn ($query) => $query->where('etat', Etat::REPARABLE)->where('status', Status::EN_ATTENTE_DE_DEVIS)->doesntHave('estimates'))
+                ->orWhereHas('estimates', fn ($query) => $query->whereKey($estimate->id)))
+            ->latest()
+            ->get(['id', 'code', 'code_retour', 'is_retour', 'article']);
 
         return view('theme.pages.Commercial.Estimate.__edit.index', compact('estimate', 'tickets'));
     }
@@ -280,9 +281,9 @@ class EstimateController extends Controller
             $estimate->articles()->createMany($articlesData);
         }
 
-        if (isset($request->tickets) && is_array($request->tickets) && count($request->tickets)) {
-            // dd($request->tickets);
-            $estimate->tickets()->sync($request->tickets);
+        // The ticket picker always posts "tickets" (empty when every ticket was removed).
+        if ($request->has('tickets')) {
+            $estimate->tickets()->sync($request->input('tickets') ?? []);
         }
 
         $estimate->histories()->create([

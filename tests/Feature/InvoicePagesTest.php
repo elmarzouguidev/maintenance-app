@@ -111,7 +111,7 @@ it('returns the client tickets that can be invoiced', function () {
 
     $this->getJson(route('commercial:invoices.client.tickets', $this->client->id))
         ->assertOk()
-        ->assertExactJson([['id' => $repairable, 'code' => 'TCK-1']]);
+        ->assertExactJson([['id' => $repairable, 'code' => 'TCK-1', 'article' => 'Imprimante']]);
 });
 
 it('creates an invoice with its articles, totals and tickets', function () {
@@ -255,4 +255,33 @@ it('searches the invoices by number, client or ticket', function () {
             ->assertSee('>00011</a>', false)
             ->assertDontSee('>00010</a>', false);
     }
+});
+
+it('offers in the ticket picker only the repairable tickets on no invoice, plus the invoice\'s own', function () {
+    $invoice = makeInvoice($this->companyId, $this->client->id, '00012');
+    DB::table('ticket_invoice')->insert(['invoice_id' => $invoice->id, 'ticket_id' => makeTicket($this->client->id, 'TCK-OWN')]);
+    makeTicket($this->client->id, 'TCK-FREE');
+    makeTicket($this->client->id, 'TCK-BROKEN', Etat::NON_REPARABLE);
+    DB::table('ticket_invoice')->insert(['invoice_id' => makeInvoice($this->companyId, $this->client->id, '00013')->id, 'ticket_id' => makeTicket($this->client->id, 'TCK-ELSEWHERE')]);
+
+    $this->get($invoice->edit_url)
+        ->assertOk()
+        ->assertSee('TCK-OWN')
+        ->assertSee('TCK-FREE')
+        ->assertDontSee('TCK-BROKEN')
+        ->assertDontSee('TCK-ELSEWHERE')
+        ->assertDontSee('type="checkbox" name="tickets[]"', false);
+});
+
+it('saves the picked tickets and unlinks them all when none is left', function () {
+    $invoice = makeInvoice($this->companyId, $this->client->id, '00012');
+    $first = makeTicket($this->client->id, 'TCK-1');
+    $second = makeTicket($this->client->id, 'TCK-2');
+    $form = ['client' => $this->client->id, 'company' => $this->companyId, 'invoice_date' => '2026-11-10', 'due_date' => '2026-12-10', 'payment_mode' => 'Virement'];
+
+    $this->post(route('commercial:invoices.update', $invoice->uuid), [...$form, 'tickets' => [$first, $second]])->assertRedirect()->assertSessionHasNoErrors();
+    expect($invoice->tickets()->pluck('tickets.id')->sort()->values()->all())->toBe([$first, $second]);
+
+    $this->post(route('commercial:invoices.update', $invoice->uuid), [...$form, 'tickets' => ''])->assertRedirect()->assertSessionHasNoErrors();
+    expect($invoice->tickets()->count())->toBe(0);
 });

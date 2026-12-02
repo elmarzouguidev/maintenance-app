@@ -86,9 +86,9 @@ class InvoiceController extends Controller
         $tickets = Client::findOrFail($client)->tickets()
             ->where('etat', Etat::REPARABLE)
             ->doesntHave('invoices')
-            ->get(['id', 'code']);
+            ->get(['id', 'code', 'code_retour', 'is_retour', 'article']);
 
-        return response()->json($tickets->map(fn (Ticket $ticket): array => ['id' => $ticket->id, 'code' => $ticket->code])->values());
+        return response()->json($tickets->map(fn (Ticket $ticket): array => $ticket->toPickerOption())->values());
     }
 
     public function single(Invoice $invoice)
@@ -182,14 +182,15 @@ class InvoiceController extends Controller
     {
         $this->authorize('update', $invoice);
 
-        $client = $invoice->client()->first();
+        $invoice->load('articles', 'tickets:id,code,code_retour,uuid,is_retour,article', 'histories')->loadCount('bill', 'tickets');
 
-        $tickets = $client->tickets()
-            // ->whereDoesntHave('invoice')
-            // ->whereDoesntHave('invoices')
-            ->get();
-
-        $invoice->load('articles', 'tickets:id,code,code_retour,uuid,is_retour', 'histories')->loadCount('bill', 'tickets');
+        // The picker offers the client's repairable tickets on no invoice yet, plus this invoice's own.
+        $tickets = Ticket::query()
+            ->where('client_id', $invoice->client_id)
+            ->where('etat', Etat::REPARABLE)
+            ->where(fn ($query) => $query->doesntHave('invoices')->orWhereHas('invoices', fn ($query) => $query->whereKey($invoice->id)))
+            ->latest()
+            ->get(['id', 'code', 'code_retour', 'is_retour', 'article']);
 
         return view('theme.pages.Commercial.Invoice.__edit.index', compact('invoice', 'tickets'));
     }
@@ -246,9 +247,9 @@ class InvoiceController extends Controller
             $invoice->articles()->createMany($articlesData);
         }
 
-        if (isset($request->tickets) && is_array($request->tickets) && count($request->tickets)) {
-            // dd($request->tickets);
-            $invoice->tickets()->sync($request->tickets);
+        // The ticket picker always posts "tickets" (empty when every ticket was removed).
+        if ($request->has('tickets')) {
+            $invoice->tickets()->sync($request->input('tickets') ?? []);
         }
         $invoice->histories()->create([
             'user_id' => auth()->id(),

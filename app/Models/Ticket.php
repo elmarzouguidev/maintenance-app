@@ -384,6 +384,17 @@ class Ticket extends Model implements HasMedia
     }
 
     /**
+     * The ticket as an option of the document ticket picker (x-commercial.ticket-picker): its
+     * number as shown in the lists (the return number for a return) and its device.
+     *
+     * @return array{id: int, code: string, article: string}
+     */
+    public function toPickerOption(): array
+    {
+        return ['id' => $this->id, 'code' => (string) ($this->is_retour ? $this->code_retour : $this->code), 'article' => (string) $this->article];
+    }
+
+    /**
      * The list search (HasSearch): number, return number, device, device reference or client.
      *
      * @return list<string>

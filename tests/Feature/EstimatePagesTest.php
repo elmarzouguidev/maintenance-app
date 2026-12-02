@@ -97,7 +97,7 @@ it('shows the next estimate number and loads the client tickets waiting for an e
 
     $this->getJson(route('commercial:estimates.client.tickets', $this->client->id))
         ->assertOk()
-        ->assertExactJson([['id' => $waiting, 'code' => 'TCK-1']]);
+        ->assertExactJson([['id' => $waiting, 'code' => 'TCK-1', 'article' => 'PC']]);
 });
 
 it('fixes the client and the ticket on the estimate-from-ticket form', function () {
@@ -221,4 +221,19 @@ it('searches the estimates by number or client', function () {
             ->assertSee('>00011</a>', false)
             ->assertDontSee('>00010</a>', false);
     }
+});
+
+it('offers in the ticket picker only the tickets waiting for an estimate, plus the estimate\'s own', function () {
+    $estimate = makeEstimate($this->companyId, $this->client->id, '00012');
+    $own = insertTicket($this->client->id, 'TCK-OWN', ['etat' => Etat::REPARABLE, 'status' => Status::EN_ATTENTE_DE_BON_DE_COMMAND]);
+    DB::table('ticket_estimate')->insert(['estimate_id' => $estimate->id, 'ticket_id' => $own->id]);
+    insertTicket($this->client->id, 'TCK-WAITING', ['etat' => Etat::REPARABLE, 'status' => Status::EN_ATTENTE_DE_DEVIS]);
+    insertTicket($this->client->id, 'TCK-REPAIRED', ['etat' => Etat::REPARABLE, 'status' => Status::PRET_A_ETRE_LIVRE]);
+
+    $this->get($estimate->edit_url)
+        ->assertOk()
+        ->assertSee('TCK-OWN')
+        ->assertSee('TCK-WAITING')
+        ->assertDontSee('TCK-REPAIRED')
+        ->assertDontSee('type="checkbox" name="tickets[]"', false);
 });
