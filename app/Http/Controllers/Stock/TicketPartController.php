@@ -8,6 +8,7 @@ use App\Models\Stock\StockItem;
 use App\Models\Ticket;
 use App\Services\Stock\InsufficientStockException;
 use App\Services\Stock\TicketPartService;
+use App\Support\Stock\Quantity;
 use Illuminate\Http\RedirectResponse;
 
 /**
@@ -24,7 +25,10 @@ class TicketPartController extends Controller
 
     public function store(TicketPartFormRequest $request, Ticket $ticket): RedirectResponse
     {
-        abort_unless(auth()->user()->can('stock.parts.manage'), 403);
+        // Server-side authorization, not just a hidden panel: the stock permission AND a ticket
+        // relation (assigned technician, or a technician-work manager) are required. See
+        // TicketPolicy::manageStockParts.
+        $this->authorize('manageStockParts', $ticket);
 
         $item = StockItem::query()->findOrFail((int) $request->validated('stock_item_id'));
         $quantity = (float) ($request->validated('quantity') ?? 0);
@@ -57,8 +61,8 @@ class TicketPartController extends Controller
     {
         $reserved = $this->parts->reserve($ticket, $item, $quantity, $note);
 
-        return $reserved > 0
-            ? number_format($reserved, 2, ',', ' ').' réservé(s) pour ce ticket.'
+        return Quantity::isPositive($reserved)
+            ? number_format((float) $reserved, 2, ',', ' ').' réservé(s) pour ce ticket.'
             : 'Stock insuffisant : aucune quantité réservée.';
     }
 
@@ -66,7 +70,7 @@ class TicketPartController extends Controller
     {
         $released = $this->parts->release($ticket, $item, $quantity, $note);
 
-        return $released > 0 ? 'Réservation libérée.' : 'Aucune réservation à libérer.';
+        return Quantity::isPositive($released) ? 'Réservation libérée.' : 'Aucune réservation à libérer.';
     }
 
     private function consumePart(Ticket $ticket, StockItem $item, float $quantity, ?string $note): string

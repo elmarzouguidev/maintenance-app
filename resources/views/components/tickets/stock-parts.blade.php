@@ -5,11 +5,13 @@
     posts to admin:stock:tickets.parts.store with an `action` value; the service writes the
     stock movement and this panel never fabricates quantities.
 --}}
-@props(['ticket', 'items'])
+@props(['ticket', 'items', 'manage' => false])
 
 @php
     $parts = $ticket->stockParts()->get();
-    $canManage = auth()->user()->can('stock.parts.manage');
+    // `manage` is passed from the ticket view as the policy result (TicketPolicy::manageStockParts);
+    // fall back to the same policy here so the panel is never actionable without authorization.
+    $canManage = $manage || auth()->user()->can('manageStockParts', $ticket);
     $movementUrl = route('admin:stock:tickets.parts.store', $ticket->uuid);
 @endphp
 

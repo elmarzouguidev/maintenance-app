@@ -59,10 +59,10 @@ it('reserves part of the available quantity and holds it', function () {
     $reserved = $service->reserve($this->ticket, $this->item, 6);
 
     $this->item->refresh();
-    expect($reserved)->toBe(6.0)
+    expect((float) $reserved)->toBe(6.0)
         ->and((float) $this->item->quantity)->toBe(10.0)
         ->and((float) $this->item->reserved_quantity)->toBe(6.0)
-        ->and($this->item->availableQuantity())->toBe(4.0)
+        ->and((float) $this->item->availableQuantity())->toBe(4.0)
         ->and((float) rowFor($this->ticket, $this->item)->reserved_quantity)->toBe(6.0);
 });
 
@@ -73,7 +73,7 @@ it('never reserves more than is available', function () {
     $reserved = $service->reserve($this->ticket, $this->item, 8);
 
     $this->item->refresh();
-    expect($reserved)->toBe(2.0)
+    expect((float) $reserved)->toBe(2.0)
         ->and((float) $this->item->reserved_quantity)->toBe(10.0);
 });
 

@@ -24,6 +24,7 @@ class StockReceiptLine extends Model
         'article_id',
         'stock_item_id',
         'quantity',
+        'ordered_quantity',
         'user_id',
         'received_at',
     ];
@@ -35,6 +36,7 @@ class StockReceiptLine extends Model
     {
         return [
             'quantity' => 'decimal:2',
+            'ordered_quantity' => 'decimal:2',
             'received_at' => 'datetime',
         ];
     }

@@ -114,4 +114,26 @@ class TicketPolicy
             ? Response::allow()
             : Response::deny("désolé vous n'avez pas l'autorisation de réassigner ce ticket .");
     }
+
+    /**
+     * Manage the stock parts of this ticket (request / reserve / consume / return / release).
+     *
+     * Requires BOTH the stock permission and, like every other work action on a ticket, a ticket
+     * relation: the assigned technician (reparations.edit on their own ticket, mirroring
+     * canRepear), or someone who manages every technician's work (reparations.manage_assigned /
+     * diagnostic.manage_assigned). `stock.parts.manage` alone is not enough to touch another
+     * technician's ticket. Uses checkPermissionTo (not can()) so a SuperAdmin is treated like any
+     * other user for the work relation, exactly as User::repairs()/writesDiagnosticOf() do.
+     */
+    public function manageStockParts(User $user, Ticket $ticket)
+    {
+        $allowed = $user->checkPermissionTo('stock.parts.manage')
+            && ($user->repairs($ticket)
+                || $user->checkPermissionTo('reparations.manage_assigned')
+                || $user->checkPermissionTo('diagnostic.manage_assigned'));
+
+        return $allowed
+            ? Response::allow()
+            : Response::deny("désolé vous n'avez pas l'autorisation de gérer les pièces de ce ticket .");
+    }
 }

@@ -202,6 +202,29 @@ Supplier (providers) -> Purchase order (b_commands + articles) -> Receipt -> Sto
   and `stock_receipt_lines` records what was received each time.
 - Creating a purchase order never touches stock.
 
+### 6.1 Receipt concurrency — locking strategy (audit H-1)
+
+Two operators receiving the same purchase order concurrently must not both pass the over-receipt
+check. The purchase order lives in the legacy `b_commands` table, which is **MyISAM on production**,
+so `SELECT ... FOR UPDATE` on it is a silent no-op. The receipt flow therefore serializes per PO on
+a dedicated, guaranteed-**InnoDB** lock row:
+
+- `stock_locks` (one row per scope, `scope = "bcommand:{id}"`, forced InnoDB).
+- `StockLock::acquire($scope)` does `INSERT IGNORE` then `SELECT ... FOR UPDATE` on that row,
+  **as the first statement of the receipt transaction**, before `receivedByArticle()` is read.
+- Result: receipts of the same PO run one after another (the second sees the first's committed
+  receipt lines); receipts of different POs lock different rows and never block each other.
+- Deadlock / lock-wait (MySQL 1205/1213) is retried up to 3 times with jitter; each attempt is
+  all-or-nothing, so a failure never leaves a partial receipt or movement.
+
+### 6.2 Receipt quantity basis — ordered quantity snapshot (audit M-3)
+
+`remaining = ordered_quantity − Σ received`. To keep the ceiling independent of the mutable legacy
+`articles.quantity` (editable by the generic BC/invoice forms), the **ordered quantity is frozen on
+the first receipt** in `stock_receipt_lines.ordered_quantity` (nullable). Later edits to
+`articles.quantity` cannot move the over-receipt limit. Historical receipt rows without a snapshot
+fall back to the current article quantity, so old receipts stay valid and are never rewritten.
+
 Not turned on by default: the BC create/edit forms do not yet expose a stock-item picker on lines
 (see §11). Linking a line today is a data step (see Operational procedures §10).
 
@@ -227,6 +250,46 @@ with `abort_unless`. **Assignment strategy:** grant to the stock keeper (`stock.
 `stock.items.manage`, `stock.categories.manage`, `stock.adjust`, `stock.receive`,
 `stock.movements.browse`); grant `stock.parts.manage` to technicians (alongside their existing
 `ticket.work`); grant `stock.movements.browse` to managers. Do not bulk-grant.
+
+### 7.1 Ticket-part authorization (audit M-1)
+
+`stock.parts.manage` alone does **not** grant access to every ticket. The ticket-parts endpoint
+(`admin:stock:tickets.parts.store`) requires the route permission **and** the `Ticket` policy
+ability `manageStockParts`, enforced server-side in `TicketPartController::store` via
+`$this->authorize('manageStockParts', $ticket)` (and mirrored in the ticket view). The ability is:
+
+```
+stock.parts.manage AND ( repairs($ticket)                 // assigned technician (reparations.edit, own ticket)
+                         OR reparations.manage_assigned   // manages every technician's repairs
+                         OR diagnostic.manage_assigned )   // manages every technician's diagnostics
+```
+
+This reuses the existing `User::repairs()` / `worksOnAssigned()` rules (the same check as
+`TicketPolicy::canRepear`) — no new role system. A SuperAdmin passes every ability through the
+app-wide `Gate::before`, which is the existing SuperAdmin behaviour (same as `canRepear`); it is
+not a new exception introduced by stock.
+
+### 7.2 Storage-engine requirement (audit M-2)
+
+Stock integrity relies on InnoDB transactions and `SELECT ... FOR UPDATE`. The stock-critical tables
+(`stock_categories`, `stock_items`, `stock_movements`, `stock_item_ticket`, `stock_receipt_lines`,
+`stock_locks`) are created **explicitly as InnoDB** (`$table->engine = 'InnoDB'`), regardless of the
+database default. A read-only diagnostic verifies this at deploy time:
+
+```
+php artisan stock:check      # exits non-zero if any stock table is missing or not InnoDB
+```
+
+`App\Support\Stock\SchemaGuard` exposes the same check (`engines()`, `nonTransactionalTables()`,
+`assertTransactional()`). On a non-InnoDB stock table the app **fails safe** (the check fails and
+the guarantee is not silently claimed). Legacy tables' engines are **never** converted by this
+module.
+
+### 7.3 Lock acquisition order
+
+To avoid deadlocks, locks are always taken in this order: **stock item row first, then the ticket
+pivot row**, and the **purchase-order lock row (`stock_locks`) before** any item row in the receipt
+flow. Receipt deadlocks/lock-waits are retried (see §6.1).
 
 ## 8. Inventory valuation
 
@@ -279,17 +342,26 @@ not affect invoice totals or reports; it is a separate, future concern.
 - No **automatic reservation** when a part is requested — reservation is an explicit action.
 - No numeric **accounting valuation** (see §8).
 - `stock.reports.browse` exists but the dedicated reports screen is not built (dashboard covers the
-  essentials: current/low/out of stock and recent movements).
+  essentials: current/low/out of stock and recent movements). It is **kept reserved** for the
+  planned reports feature (see docs/STOCK_MANAGEMENT_REMEDIATION.md); it is not granted by default.
 - The local testing database is missing the `media` table, so tests that render pages loading the
   media library are skipped/covered elsewhere (unrelated to this module).
+- Concurrency is verified by a **deterministic two-connection lock test** (the receipt lock blocks a
+  second acquisition of the same scope), not by a forked multi-process run: in the local
+  environment forked children complete too fast to reliably overlap, so a fork-based test would pass
+  even with the lock removed. See docs/STOCK_MANAGEMENT_REMEDIATION.md.
 
 ## 12. Files
 
-- Migrations: `database/migrations/2026_12_13_*`
-- Models: `app/Models/Stock/*`, enum `app/Constants/StockMovementType.php`
+- Migrations: `database/migrations/2026_12_13_*` (stock schema) and `database/migrations/2026_12_14_*`
+  (`stock_locks` registry; `stock_receipt_lines.ordered_quantity` snapshot)
+- Models: `app/Models/Stock/*` (incl. `StockLock`), enum `app/Constants/StockMovementType.php`
 - Services: `app/Services/Stock/{StockService, TicketPartService, PurchaseReceiptService, InsufficientStockException}.php`
+- Support: `app/Support/Stock/{Quantity, SchemaGuard}.php`; command `app/Console/Commands/StockCheckCommand.php`
+- Policy: `app/Policies/TicketPolicy.php` (ability `manageStockParts`)
 - Controllers: `app/Http/Controllers/Stock/*`; requests `app/Http/Requests/Stock/*`
 - Routes: `routes/app-routes/stock-routes.php` (registered in `bootstrap/app.php` as `admin:stock:`)
 - Views: `resources/views/theme/pages/Stock/*`, component `resources/views/components/tickets/stock-parts.blade.php`
 - Factories: `database/factories/Stock/*`
 - Tests: `tests/Feature/Stock/*`
+- Deploy check: `php artisan stock:check` (read-only InnoDB verification)

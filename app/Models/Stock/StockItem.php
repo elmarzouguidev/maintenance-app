@@ -5,6 +5,7 @@ namespace App\Models\Stock;
 use App\Models\Finance\Provider;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Support\Stock\Quantity;
 use App\Traits\GetModelByUuid;
 use App\Traits\UuidGenerator;
 use Illuminate\Database\Eloquent\Builder;
@@ -79,10 +80,11 @@ class StockItem extends Model
 
     /**
      * Quantity not currently held by a reservation: the figure a new consumption may use.
+     * Returned as an exact scale-2 decimal string (see App\Support\Stock\Quantity).
      */
-    public function availableQuantity(): float
+    public function availableQuantity(): string
     {
-        return round((float) $this->quantity - (float) $this->reserved_quantity, 2);
+        return Quantity::sub($this->quantity, $this->reserved_quantity);
     }
 
     public function isLowStock(): bool

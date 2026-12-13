@@ -17,6 +17,13 @@
   guard "admin", ungranted by default.
 - Tickets consume parts only via TicketPartService (request/reserve/consume/return).
   Estimates and invoices never move stock; articles.stock_item_id is provenance only.
+- Ticket parts require the TicketPolicy ability `manageStockParts` (stock.parts.manage AND a
+  ticket work relation), enforced server-side; hiding the panel is not authorization.
+- Quantities use exact decimals via App\Support\Stock\Quantity (bcmath), never float math.
+- Operations anchored to a legacy MyISAM table (e.g. a purchase order) serialize on a
+  guaranteed-InnoDB row in `stock_locks` (StockLock::acquire) taken FIRST in the transaction;
+  do not rely on FOR UPDATE on a legacy table. Lock order: item row -> ticket pivot.
+- Run `php artisan stock:check` before deploying: stock-critical tables must be InnoDB.
 
 ## Database engines (IMPORTANT)
 - The production database is MIXED-ENGINE: legacy tables (providers, companies, users,

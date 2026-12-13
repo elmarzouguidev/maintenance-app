@@ -30,6 +30,8 @@ return new class extends Migration
     {
         if (! Schema::hasTable('stock_items')) {
             Schema::create('stock_items', function (Blueprint $table): void {
+
+
                 $table->id();
                 $table->uuid('uuid')->unique();
 

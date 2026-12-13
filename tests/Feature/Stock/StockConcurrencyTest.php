@@ -45,10 +45,10 @@ it('never over-holds an item across competing reservations', function () {
     $first = app(StockService::class)->reserveUpTo($item, 4, $this->ticket);
     $second = app(StockService::class)->reserveUpTo($item, 4, $this->ticket);
 
-    expect($first)->toBe(4.0)
-        ->and($second)->toBe(1.0)
+    expect((float) $first)->toBe(4.0)
+        ->and((float) $second)->toBe(1.0)
         ->and((float) $item->refresh()->reserved_quantity)->toBe(5.0)
-        ->and($item->availableQuantity())->toBe(0.0);
+        ->and((float) $item->availableQuantity())->toBe(0.0);
 })->group('concurrency');
 
 it('leaves physical stock unchanged when reserving', function () {

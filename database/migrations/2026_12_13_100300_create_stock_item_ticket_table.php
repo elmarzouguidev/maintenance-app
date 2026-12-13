@@ -24,6 +24,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('stock_item_ticket', function (Blueprint $table): void {
+ 
             $table->id();
 
             // No foreign key: tickets is a legacy table (MyISAM on some databases).

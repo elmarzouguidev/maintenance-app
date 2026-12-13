@@ -77,7 +77,7 @@
                 </x-admin.detail-section>
 
                 @can('stock.browse')
-                    <x-tickets.stock-parts :ticket="$ticket" :items="\App\Models\Stock\StockItem::query()->where('active', true)->orderBy('name')->get(['id', 'reference', 'name', 'quantity', 'reserved_quantity'])" />
+                    <x-tickets.stock-parts :ticket="$ticket" :items="\App\Models\Stock\StockItem::query()->where('active', true)->orderBy('name')->get(['id', 'reference', 'name', 'quantity', 'reserved_quantity'])" :manage="auth()->user()->can('manageStockParts', $ticket)" />
                 @endcan
             </div>
 

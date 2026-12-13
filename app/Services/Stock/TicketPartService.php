@@ -5,6 +5,8 @@ namespace App\Services\Stock;
 use App\Models\Stock\StockItem;
 use App\Models\Stock\StockItemTicket;
 use App\Models\Ticket;
+use App\Support\Stock\Quantity;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -17,31 +19,31 @@ use Illuminate\Support\Facades\DB;
  *               reserved_quantity -= q if the part was held
  *   return   -> consumed_quantity -= q, returned_quantity += q, and a Return ledger row (physical +q)
  *
- * Estimates and invoices never move stock: a line linked to a stock item only records
- * provenance. Physical consumption happens here, on the repair ticket, in its own transaction.
+ * Quantities use exact fixed-point decimals (App\Support\Stock\Quantity).
  *
- * The pivot row (stock_item_ticket) is updated under a lock together with the item movement, so
- * the roll-up and the ledger stay consistent.
+ * Lock order (avoids deadlock with StockService): the ITEM row is locked first (through the stock
+ * operation), then the ticket PIVOT row. The first-time pivot insert is race-safe: if two requests
+ * insert the same (ticket, item) row, the unique constraint makes the loser retry and read the
+ * winner's row instead of failing.
+ *
+ * Estimates and invoices never move stock: a line linked to a stock item only records provenance.
  */
 class TicketPartService
 {
     public function __construct(private StockService $stock) {}
 
-    /**
-     * Add (or top up) a requested part on a ticket. No stock movement.
-     */
-    public function request(Ticket $ticket, StockItem $item, float $quantity, ?string $note = null): StockItemTicket
+    public function request(Ticket $ticket, StockItem $item, float|int|string $quantity, ?string $note = null): StockItemTicket
     {
-        $quantity = round($quantity, 2);
+        $qty = Quantity::of($quantity);
 
-        if ($quantity <= 0) {
+        if (! Quantity::isPositive($qty)) {
             throw new \InvalidArgumentException('La quantité demandée doit être strictement positive.');
         }
 
-        return DB::transaction(function () use ($ticket, $item, $quantity, $note): StockItemTicket {
+        return DB::transaction(function () use ($ticket, $item, $qty, $note): StockItemTicket {
             $row = $this->row($ticket, $item);
 
-            $row->requested_quantity = round((float) $row->requested_quantity + $quantity, 2);
+            $row->requested_quantity = Quantity::add($row->requested_quantity, $qty);
             $row->note = $note ?? $row->note;
             $row->added_by = auth()->id();
             $row->save();
@@ -52,28 +54,26 @@ class TicketPartService
 
     /**
      * Hold up to $quantity for the ticket (bounded by what is physically available beyond other
-     * holds). Returns how much was actually reserved.
+     * holds). Returns the amount actually reserved (scale-2 string, "0.00" when nothing).
      */
-    public function reserve(Ticket $ticket, StockItem $item, float $quantity, ?string $note = null): float
+    public function reserve(Ticket $ticket, StockItem $item, float|int|string $quantity, ?string $note = null): string
     {
-        $quantity = round($quantity, 2);
+        $qty = Quantity::of($quantity);
 
-        if ($quantity <= 0) {
+        if (! Quantity::isPositive($qty)) {
             throw new \InvalidArgumentException('La quantité à réserver doit être strictement positive.');
         }
 
-        return DB::transaction(function () use ($ticket, $item, $quantity, $note): float {
-            $row = $this->row($ticket, $item);
+        return DB::transaction(function () use ($ticket, $item, $qty, $note): string {
+            // Item lock first (inside reserveUpTo), then pivot, for a consistent lock order.
+            $toReserve = $this->stock->reserveUpTo($item, $qty, $ticket, ['user' => auth()->user(), 'note' => $note]);
 
-            // reserveUpTo computes the availability inside its own row lock, so a concurrent
-            // reservation cannot over-hold the item between our read and our write.
-            $toReserve = $this->stock->reserveUpTo($item, $quantity, $ticket, ['user' => auth()->user(), 'note' => $note]);
-
-            if ($toReserve <= 0) {
-                return 0.0;
+            if (! Quantity::isPositive($toReserve)) {
+                return Quantity::of(0);
             }
 
-            $row->reserved_quantity = round((float) $row->reserved_quantity + $toReserve, 2);
+            $row = $this->row($ticket, $item);
+            $row->reserved_quantity = Quantity::add($row->reserved_quantity, $toReserve);
             $row->note = $note ?? $row->note;
             $row->added_by = auth()->id();
             $row->save();
@@ -83,27 +83,27 @@ class TicketPartService
     }
 
     /**
-     * Release held quantity for the ticket (no consumption).
+     * Release held quantity for the ticket (no consumption). Returns the amount released.
      */
-    public function release(Ticket $ticket, StockItem $item, float $quantity, ?string $note = null): float
+    public function release(Ticket $ticket, StockItem $item, float|int|string $quantity, ?string $note = null): string
     {
-        $quantity = round($quantity, 2);
+        $qty = Quantity::of($quantity);
 
-        if ($quantity <= 0) {
+        if (! Quantity::isPositive($qty)) {
             throw new \InvalidArgumentException('La quantité à libérer doit être strictement positive.');
         }
 
-        return DB::transaction(function () use ($ticket, $item, $quantity, $note): float {
+        return DB::transaction(function () use ($ticket, $item, $qty, $note): string {
             $row = $this->row($ticket, $item);
-            $toRelease = min($quantity, round((float) $row->reserved_quantity, 2));
+            $toRelease = Quantity::min($qty, Quantity::max($row->reserved_quantity, '0'));
 
-            if ($toRelease <= 0) {
-                return 0.0;
+            if (! Quantity::isPositive($toRelease)) {
+                return Quantity::of(0);
             }
 
             $this->stock->release($item, $toRelease, $ticket, ['user' => auth()->user(), 'note' => $note]);
 
-            $row->reserved_quantity = round((float) $row->reserved_quantity - $toRelease, 2);
+            $row->reserved_quantity = Quantity::sub($row->reserved_quantity, $toRelease);
             $row->save();
 
             return $toRelease;
@@ -114,27 +114,27 @@ class TicketPartService
      * Actually use $quantity on the repair. Consumes physical stock; if the part was held for the
      * ticket, the hold is released first so the counters stay coherent.
      */
-    public function consume(Ticket $ticket, StockItem $item, float $quantity, ?string $note = null): StockItemTicket
+    public function consume(Ticket $ticket, StockItem $item, float|int|string $quantity, ?string $note = null): StockItemTicket
     {
-        $quantity = round($quantity, 2);
+        $qty = Quantity::of($quantity);
 
-        if ($quantity <= 0) {
+        if (! Quantity::isPositive($qty)) {
             throw new \InvalidArgumentException('La quantité consommée doit être strictement positive.');
         }
 
-        return DB::transaction(function () use ($ticket, $item, $quantity, $note): StockItemTicket {
+        return DB::transaction(function () use ($ticket, $item, $qty, $note): StockItemTicket {
             $row = $this->row($ticket, $item);
 
-            $release = min($quantity, round((float) $row->reserved_quantity, 2));
+            $release = Quantity::min($qty, Quantity::max($row->reserved_quantity, '0'));
 
-            if ($release > 0) {
+            if (Quantity::isPositive($release)) {
                 $this->stock->release($item, $release, $ticket, ['user' => auth()->user(), 'note' => 'Libération avant consommation']);
-                $row->reserved_quantity = round((float) $row->reserved_quantity - $release, 2);
+                $row->reserved_quantity = Quantity::sub($row->reserved_quantity, $release);
             }
 
-            $this->stock->consume($item, $quantity, $ticket, ['user' => auth()->user(), 'note' => $note]);
+            $this->stock->consume($item, $qty, $ticket, ['user' => auth()->user(), 'note' => $note]);
 
-            $row->consumed_quantity = round((float) $row->consumed_quantity + $quantity, 2);
+            $row->consumed_quantity = Quantity::add($row->consumed_quantity, $qty);
             $row->note = $note ?? $row->note;
             $row->added_by = auth()->id();
             $row->save();
@@ -146,26 +146,26 @@ class TicketPartService
     /**
      * Return $quantity of an already consumed part to stock.
      */
-    public function returnPart(Ticket $ticket, StockItem $item, float $quantity, ?string $note = null): StockItemTicket
+    public function returnPart(Ticket $ticket, StockItem $item, float|int|string $quantity, ?string $note = null): StockItemTicket
     {
-        $quantity = round($quantity, 2);
+        $qty = Quantity::of($quantity);
 
-        if ($quantity <= 0) {
+        if (! Quantity::isPositive($qty)) {
             throw new \InvalidArgumentException('La quantité retournée doit être strictement positive.');
         }
 
-        return DB::transaction(function () use ($ticket, $item, $quantity, $note): StockItemTicket {
+        return DB::transaction(function () use ($ticket, $item, $qty, $note): StockItemTicket {
             $row = $this->row($ticket, $item);
-            $toReturn = min($quantity, round((float) $row->consumed_quantity, 2));
+            $toReturn = Quantity::min($qty, Quantity::max($row->consumed_quantity, '0'));
 
-            if ($toReturn <= 0) {
+            if (! Quantity::isPositive($toReturn)) {
                 throw new \InvalidArgumentException('Aucune quantité consommée à retourner pour cette pièce.');
             }
 
             $this->stock->returnToStock($item, $toReturn, $ticket, ['user' => auth()->user(), 'note' => $note]);
 
-            $row->consumed_quantity = round((float) $row->consumed_quantity - $toReturn, 2);
-            $row->returned_quantity = round((float) $row->returned_quantity + $toReturn, 2);
+            $row->consumed_quantity = Quantity::sub($row->consumed_quantity, $toReturn);
+            $row->returned_quantity = Quantity::add($row->returned_quantity, $toReturn);
             $row->save();
 
             return $row;
@@ -173,18 +173,18 @@ class TicketPartService
     }
 
     /**
-     * Remove a requested part that was never reserved or consumed (clean-up of a line).
+     * Remove a requested part that was never consumed (clean-up of a line). Releases any hold.
      */
     public function forget(Ticket $ticket, StockItem $item): void
     {
         DB::transaction(function () use ($ticket, $item): void {
             $row = $this->row($ticket, $item);
 
-            if ((float) $row->reserved_quantity > 0) {
-                $this->stock->release($item, (float) $row->reserved_quantity, $ticket, ['user' => auth()->user(), 'note' => 'Retrait de la pièce']);
+            if (Quantity::isPositive($row->reserved_quantity)) {
+                $this->stock->release($item, $row->reserved_quantity, $ticket, ['user' => auth()->user(), 'note' => 'Retrait de la pièce']);
             }
 
-            if ((float) $row->consumed_quantity > 0) {
+            if (Quantity::isPositive($row->consumed_quantity)) {
                 throw new \InvalidArgumentException('Cette pièce a été consommée : retournez-la plutôt que de la retirer.');
             }
 
@@ -194,24 +194,40 @@ class TicketPartService
 
     /**
      * The pivot row for (ticket, item), created empty when missing and locked for update.
+     *
+     * Race-safe first insert: if another request created the row between our SELECT and our INSERT,
+     * the unique (ticket_id, stock_item_id) constraint raises a unique violation; we then re-select
+     * (now present) and lock it. Unrelated database exceptions are not swallowed.
      */
     private function row(Ticket $ticket, StockItem $item): StockItemTicket
     {
-        /** @var StockItemTicket $row */
+        /** @var StockItemTicket|null $row */
         $row = StockItemTicket::query()
             ->where('ticket_id', $ticket->getKey())
             ->where('stock_item_id', $item->getKey())
             ->lockForUpdate()
             ->first();
 
-        if ($row === null) {
-            $row = StockItemTicket::query()->create([
+        if ($row !== null) {
+            return $row;
+        }
+
+        try {
+            return StockItemTicket::query()->create([
                 'ticket_id' => $ticket->getKey(),
                 'stock_item_id' => $item->getKey(),
                 'added_by' => auth()->id(),
             ]);
-        }
+        } catch (UniqueConstraintViolationException) {
+            // Lost the first-insert race: the other transaction created it. Read it back.
+            /** @var StockItemTicket $existing */
+            $existing = StockItemTicket::query()
+                ->where('ticket_id', $ticket->getKey())
+                ->where('stock_item_id', $item->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        return $row;
+            return $existing;
+        }
     }
 }
