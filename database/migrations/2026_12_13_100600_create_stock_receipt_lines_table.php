@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Schema;
  *
  * ENGINE SAFETY: b_command_id (b_commands), article_id (articles) and user_id (users) reference
  * legacy tables that are MyISAM on some databases, so they are plain indexed columns, not foreign
- * keys. The only foreign key is stock_item_id -> stock_items, both InnoDB. Receipt history is
+ * keys. The only foreign key is stock_item_id -> stock_items, both on the same transactional engine. Receipt history is
  * never deleted by the application, so a lost FK cascade is not needed.
  */
 return new class extends Migration

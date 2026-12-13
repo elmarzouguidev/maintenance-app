@@ -23,7 +23,10 @@
 - Operations anchored to a legacy MyISAM table (e.g. a purchase order) serialize on a
   guaranteed-InnoDB row in `stock_locks` (StockLock::acquire) taken FIRST in the transaction;
   do not rely on FOR UPDATE on a legacy table. Lock order: item row -> ticket pivot.
-- Run `php artisan stock:check` before deploying: stock-critical tables must be InnoDB.
+- Run `php artisan stock:check` before deploying: stock-critical tables must be on a
+  transactional engine (InnoDB on MySQL). Migrations do NOT pin an engine ($table->engine /
+  ALTER ... ENGINE are not used); the runtime check reads information_schema.ENGINES and fails
+  safely on a non-transactional engine instead of assuming the server default.
 
 ## Database engines (IMPORTANT)
 - The production database is MIXED-ENGINE: legacy tables (providers, companies, users,
@@ -33,7 +36,9 @@
   A column referencing a legacy table must be `unsignedBigInteger(...)->index()` with NO
   `constrained()`. Enforce integrity across those edges in code, not the DB.
 - Do not convert legacy MyISAM tables to InnoDB as a side effect of a feature without an
-  explicit, approved migration plan. Keep new stock_* tables InnoDB.
+  explicit, approved migration plan. New stock_* tables must end up on a transactional engine
+  (InnoDB); the server default provides it today — verify with `php artisan stock:check` rather than
+  relying on the default silently.
   
 <laravel-boost-guidelines>
 === foundation rules ===

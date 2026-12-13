@@ -8,14 +8,20 @@ use RuntimeException;
 /**
  * Storage-engine safety for the stock module (audit finding M-2).
  *
- * Stock integrity relies on transactions and SELECT ... FOR UPDATE, which only work on
- * transactional storage engines (InnoDB). The legacy database is mixed-engine: many old tables
- * are MyISAM. The stock tables are created explicitly as InnoDB, but an environment default, a
- * restore, or a manual ALTER could silently turn one into MyISAM and remove every concurrency
- * guarantee without any visible error.
+ * Stock integrity relies on database transactions and SELECT ... FOR UPDATE, which only behave
+ * atomically on engines that actually support transactions and row-level locking. The legacy
+ * database is mixed-engine: many old tables are MyISAM, and the server default could be anything.
  *
- * This class lets the application (and the `stock:check` command) detect that drift and fail
- * safely instead of silently claiming transactional protection.
+ * Migrations no longer pin a storage engine: each stock table is created with the server's
+ * configured default. This class is the RUNTIME check that the tables the module depends on are on
+ * a transactional engine, so a non-transactional table is detected instead of silently trusting
+ * FOR UPDATE. It never alters a table and never changes the engine: it only reads metadata and
+ * reports.
+ *
+ * The check is metadata-driven: it asks information_schema.ENGINES whether the table's ACTUAL engine
+ * supports transactions, rather than hardcoding the name "InnoDB". This is the precise technical
+ * requirement (transactionality + row locking), so a future transactional engine passes and a
+ * non-transactional one (MyISAM, MEMORY, CSV, ...) fails.
  */
 class SchemaGuard
 {
@@ -32,26 +38,6 @@ class SchemaGuard
         'stock_receipt_lines',
         'stock_locks',
     ];
-
-    /**
-     * Force a freshly created table to InnoDB. Only applies to MySQL/MariaDB and only when the
-     * table exists; on other drivers it is a no-op (SQLite in isolation, for instance, is always
-     * transactional). This never touches data, only the table's storage engine.
-     */
-    public static function ensureInnoDb(string $table): void
-    {
-        $connection = DB::connection();
-
-        if (! in_array($connection->getDriverName(), ['mysql', 'mariadb'], true)) {
-            return;
-        }
-
-        if (! $connection->getSchemaBuilder()->hasTable($table)) {
-            return;
-        }
-
-        $connection->statement("ALTER TABLE `{$table}` ENGINE=InnoDB");
-    }
 
     /**
      * The current engine of each watched table, keyed by table name. Tables that do not exist are
@@ -86,15 +72,41 @@ class SchemaGuard
     }
 
     /**
-     * @return list<string> the stock tables that are not InnoDB (missing tables included)
+     * Whether the engine named $engine is reported by the server as transactional.
+     *
+     * Reads information_schema.ENGINES.TRANSACTIONS (YES/NO) so the check follows the server's own
+     * capabilities instead of a hardcoded engine name. Unknown or missing engines are treated as
+     * non-transactional (fail safe).
      */
-    public static function nonTransactionalTables(): array
+    public static function supportsTransactions(string $engine): bool
+    {
+        $connection = DB::connection();
+
+        if (! in_array($connection->getDriverName(), ['mysql', 'mariadb'], true)) {
+            // Non-MySQL drivers: transactional by definition (SQLite).
+            return true;
+        }
+
+        $flag = $connection->table('information_schema.ENGINES')
+            ->where('ENGINE', $engine)
+            ->value('TRANSACTIONS');
+
+        return is_string($flag) && strcasecmp($flag, 'YES') === 0;
+    }
+
+    /**
+     * The watched table => engine pairs whose engine does not support transactions (missing tables
+     * included, reported with a null engine).
+     *
+     * @return array<string, ?string>
+     */
+    public static function unsupportedTables(): array
     {
         $broken = [];
 
         foreach (self::engines() as $table => $engine) {
-            if (strcasecmp((string) $engine, 'InnoDB') !== 0) {
-                $broken[] = $table;
+            if ($engine === null || ! self::supportsTransactions($engine)) {
+                $broken[$table] = $engine;
             }
         }
 
@@ -102,17 +114,29 @@ class SchemaGuard
     }
 
     /**
-     * Throw if any stock-critical table is not InnoDB. Used by the health command; the receipt
-     * flow does not call this on every request (cheap as it is, the deployment check is enough),
-     * but it is available to guard critical code paths if desired.
+     * @return list<string> the stock tables that are not on a transactional engine (missing included)
+     */
+    public static function nonTransactionalTables(): array
+    {
+        return array_keys(self::unsupportedTables());
+    }
+
+    /**
+     * Throw if any stock-critical table is on an engine without transactions. Used by the health
+     * command; not called on every request (the deployment check is the gate).
      */
     public static function assertTransactional(): void
     {
-        $broken = self::nonTransactionalTables();
+        $broken = self::unsupportedTables();
 
         if ($broken !== []) {
+            $detail = collect($broken)
+                ->map(fn (?string $engine, string $table): string => $table.' ('.($engine ?? 'absente').')')
+                ->implode(', ');
+
             throw new RuntimeException(
-                'Stock tables must be InnoDB for transactional locking; found non-InnoDB: '.implode(', ', $broken).'.'
+                'Les tables de stock doivent utiliser un moteur transactionnel (transactions + verrous de ligne). '
+                .'Moteurs non supportés : '.$detail.'.'
             );
         }
     }

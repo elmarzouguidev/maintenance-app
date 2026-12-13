@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Schema;
  *
  * ENGINE SAFETY: user_id references the legacy `users` table, which is MyISAM on some databases,
  * so it is a plain indexed column, not a foreign key (mysql error 1824 otherwise). The only
- * foreign key here is stock_item_id -> stock_items, both InnoDB.
+ * foreign key here is stock_item_id -> stock_items, both on the same transactional engine.
  */
 return new class extends Migration
 {

@@ -95,6 +95,12 @@ permission forbidden; SuperAdmin allowed (documented bypass).
 
 ## M-2 — Storage-engine locking assumption
 
+> **Amendment (see §"Amendment — engine declarations removed" at the end).** The migration-level
+> `$table->engine = 'InnoDB'` / `ALTER ... ENGINE=InnoDB` pinning described below was **removed** in a
+> follow-up task. Migrations now rely on the server default; the runtime check (`SchemaGuard` +
+> `stock:check`) is now **metadata-driven** (information_schema.ENGINES) and remains the gate. The
+> text below is kept as the historical record of the original remediation phase.
+
 **Finding.** Concurrency guarantees silently depend on the stock tables being InnoDB; nothing
 detected drift.
 
@@ -225,3 +231,39 @@ Both are forward-only and additive; `down()` drops only what they add. They were
 - Whether to eventually **remove** the reserved `stock.reports.browse` (or build the reports screen).
 - Confirm the ticket-part authorization policy (assigned technician / work manager / SuperAdmin) is
   the intended business rule — it mirrors `canRepear`; adjust if the shop wants a different scope.
+
+---
+
+## Amendment — engine declarations removed (follow-up)
+
+**Objective.** Do not hardcode a database storage engine in stock migrations, while keeping every
+integrity guarantee.
+
+**What changed.**
+- No stock migration pins a storage engine. (The five create migrations never contained
+  `$table->engine = 'InnoDB'` at HEAD — verified with `git log -S`; the profile issue was instead the
+  `stock_locks` migration's migration-time `ALTER ... ENGINE=InnoDB` via `SchemaGuard::ensureInnoDb()`.)
+  That call was **removed**; `stock_locks` is now created with the server's default engine.
+- `SchemaGuard::ensureInnoDb()` was **deleted** (it altered the engine at migration time).
+- The **runtime** requirement is preserved and made metadata-driven: `SchemaGuard` now reads the
+  **actual** engine from `information_schema.TABLES` and asks `information_schema.ENGINES.TRANSACTIONS`
+  whether that engine supports transactions (`supportsTransactions()`), instead of comparing to the
+  literal string "InnoDB". `stock:check` prints each table's real engine and exits non-zero on any
+  non-transactional/missing table, naming the exact table and engine. It never converts a table and
+  never changes the server default.
+
+**What did NOT change.** `StockService`, transactions, `SELECT ... FOR UPDATE`, `StockLock`,
+`PurchaseReceiptService` locking, permissions/authorization, decimal arithmetic, and all business
+rules are untouched. Only the migration-level engine pinning and the engine-name matching changed.
+
+**Environment observation.** The local/testing MySQL server default is **InnoDB**
+(`default_storage_engine = InnoDB`). After `migrate:fresh` on the disposable testing DB with no engine
+pinning, all six stock tables were created as **InnoDB** and `stock:check` passed. If an environment's
+default engine were non-transactional, `stock:check` would fail (actionable), and operators must fix
+the environment or apply an explicitly approved engine — the application does not do it silently.
+
+**Tests.** `tests/Feature/Stock/SchemaGuardTest.php` now asserts: no migration pins an engine; the
+six tables are watched; the classifier reads server metadata (InnoDB → true, MyISAM → false); a
+throwaway MyISAM probe table is detected as unsupported (and dropped); `stock:check` succeeds when
+tables are transactional. The two-connection receipt-lock test still passes and remains **sensitive**
+(fails if `FOR UPDATE` is removed).

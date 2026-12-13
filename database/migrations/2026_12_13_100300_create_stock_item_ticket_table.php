@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Schema;
  *
  * ENGINE SAFETY: ticket_id (tickets) and added_by (users) reference legacy tables that are
  * MyISAM on some databases, so they are plain indexed columns, not foreign keys. The only foreign
- * key is stock_item_id -> stock_items, both InnoDB. Deleting a ticket is handled by the
+ * key is stock_item_id -> stock_items, both on the same transactional engine. Deleting a ticket is handled by the
  * application (the pivot rows are removed explicitly), since MyISAM cannot cascade.
  */
 return new class extends Migration
@@ -24,7 +24,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('stock_item_ticket', function (Blueprint $table): void {
- 
+
             $table->id();
 
             // No foreign key: tickets is a legacy table (MyISAM on some databases).

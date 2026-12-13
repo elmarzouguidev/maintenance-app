@@ -207,9 +207,10 @@ Supplier (providers) -> Purchase order (b_commands + articles) -> Receipt -> Sto
 Two operators receiving the same purchase order concurrently must not both pass the over-receipt
 check. The purchase order lives in the legacy `b_commands` table, which is **MyISAM on production**,
 so `SELECT ... FOR UPDATE` on it is a silent no-op. The receipt flow therefore serializes per PO on
-a dedicated, guaranteed-**InnoDB** lock row:
+a dedicated **transactional** lock row (verified at runtime by `stock:check`, see §7.2):
 
-- `stock_locks` (one row per scope, `scope = "bcommand:{id}"`, forced InnoDB).
+- `stock_locks` (one row per scope, `scope = "bcommand:{id}"`). Created with the server's default
+  engine; `SchemaGuard`/`stock:check` verify it is on a transactional engine (see §7.2).
 - `StockLock::acquire($scope)` does `INSERT IGNORE` then `SELECT ... FOR UPDATE` on that row,
   **as the first statement of the receipt transaction**, before `receivedByArticle()` is read.
 - Result: receipts of the same PO run one after another (the second sees the first's committed
@@ -271,19 +272,38 @@ not a new exception introduced by stock.
 
 ### 7.2 Storage-engine requirement (audit M-2)
 
-Stock integrity relies on InnoDB transactions and `SELECT ... FOR UPDATE`. The stock-critical tables
-(`stock_categories`, `stock_items`, `stock_movements`, `stock_item_ticket`, `stock_receipt_lines`,
-`stock_locks`) are created **explicitly as InnoDB** (`$table->engine = 'InnoDB'`), regardless of the
-database default. A read-only diagnostic verifies this at deploy time:
+Stock integrity relies on **transactions + row-level locking**, which only work on engines that
+support them. The stock-critical tables (`stock_categories`, `stock_items`, `stock_movements`,
+`stock_item_ticket`, `stock_receipt_lines`, `stock_locks`) must run on a transactional engine
+(InnoDB on MySQL/MariaDB).
+
+**Migrations do NOT pin a storage engine.** Each stock table is created with the server's configured
+default engine. Pinning a specific engine in a migration is a deployment concern, not a schema
+constant, so it is intentionally left to the database configuration.
+
+**Runtime validates the actual engine.** Because the migrations no longer force a specific engine,
+the application verifies the real engine at runtime using metadata — *not* by assuming the
+configured default:
 
 ```
-php artisan stock:check      # exits non-zero if any stock table is missing or not InnoDB
+php artisan stock:check      # exits non-zero if any stock table is missing or on a non-transactional engine
 ```
 
-`App\Support\Stock\SchemaGuard` exposes the same check (`engines()`, `nonTransactionalTables()`,
-`assertTransactional()`). On a non-InnoDB stock table the app **fails safe** (the check fails and
-the guarantee is not silently claimed). Legacy tables' engines are **never** converted by this
-module.
+- `App\Support\Stock\SchemaGuard::engines()` reads the **actual** engine of each table from
+  `information_schema.TABLES`.
+- `SchemaGuard::supportsTransactions($engine)` asks `information_schema.ENGINES.TRANSACTIONS`, so the
+  requirement is "the engine supports transactions", not a hardcoded name. A future transactional
+  engine passes; `MyISAM`, `MEMORY`, `CSV`, … fail.
+- `SchemaGuard::unsupportedTables()` / `assertTransactional()` list exactly which table has which
+  unsupported engine, and the check **fails safe** — it never claims concurrency protection when the
+  engine cannot provide it, and it never converts a table or alters the server default.
+
+Legacy tables' engines are **never** converted by this module, and the server default engine is
+never changed.
+
+**Requirement summary.** Stock Management requires stock tables on a transactional engine with
+effective row-level locking. Whether that is achieved by the server default being InnoDB, or by an
+explicit (approved) engine on those tables, is a deployment decision; `stock:check` is the gate.
 
 ### 7.3 Lock acquisition order
 
