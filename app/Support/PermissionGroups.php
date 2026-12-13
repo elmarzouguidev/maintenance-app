@@ -31,6 +31,7 @@ class PermissionGroups
         'bcommandes' => 'Bons de commande',
         'blivraison' => 'Bons de livraison',
         'providers' => 'Fournisseurs',
+        'stock' => 'Stock',
         'report' => 'Rapports',
         'dashboard' => 'Tableau de bord',
         'companies' => 'Sociétés',

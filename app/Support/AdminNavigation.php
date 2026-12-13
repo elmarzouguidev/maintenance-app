@@ -82,6 +82,11 @@ class AdminNavigation
                 $user->can('client.browse') ? $this->item('clients', route('admin:clients.index'), __('navbar.clients'), 'users') : null,
                 $user->can('report.clients.browse') ? $this->item('client-report', route('commercial:reports.index'), 'Rapport clients', 'chart') : null,
             ]],
+            ['label' => 'Stock', 'items' => [
+                $user->can('stock.browse') ? $this->item('stock', route('admin:stock:home'), 'Stock', 'squares', alsoActiveUnder: ['app/stock']) : null,
+                $user->can('stock.movements.browse') ? $this->item('stock-movements', route('admin:stock:movements.index'), 'Mouvements de stock', 'arrows') : null,
+                $user->can('stock.categories.manage') ? $this->item('stock-categories', route('admin:stock:categories.index'), 'Catégories de stock', 'filter') : null,
+            ]],
             ['label' => 'Gestion des tickets', 'items' => [
                 $user->can('ticket.browse') ? $this->item('tickets', route('admin:tickets.list.old'), $this->withCount(__('navbar.tickets'), Ticket::query()->newTickets()), 'wrench', alsoActiveUnder: ['app/tickets']) : null,
                 $delivers ? $this->item('delivery', route('admin:tickets.livrable'), $this->withCount($deliversAll ? 'Livraison' : 'Prêt à la livraison', $deliverableCount()), 'truck') : null,

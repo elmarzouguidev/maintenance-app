@@ -948,6 +948,11 @@ must not be reformatted. Any change must keep historical `full_number`/`code` va
 
 ## 21. Special focus — preparing for Stock Management
 
+> **Update (2026-12-13):** the Stock Management module described as an *option* in this section has
+> since been implemented. See `docs/STOCK_MANAGEMENT.md`. The reconnaissance below is kept as the
+> "before" snapshot; `articles` remains a document line and `articles.stock_item_id` is now the
+> optional, nullable provenance link. No existing table's behaviour was changed.
+
 **CONFIRMED — there is no stock/inventory functionality today.** Searches for
 `stock|inventaire|inventory|warehouse|magasin|seuil|entrepot|quantite_stock|piece|rechange|
 consommable` across `app/`, `config/`, `database/`, `routes/`, `resources/views` return **nothing

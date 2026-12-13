@@ -8,6 +8,8 @@ use App\Models\Finance\Estimate;
 use App\Models\Finance\Invoice;
 use App\Models\Scopes\HasSearch;
 use App\Models\Scopes\TicketScopes;
+use App\Models\Stock\StockItem;
+use App\Models\Stock\StockItemTicket;
 use App\Models\Utilities\Comment;
 use App\Models\Utilities\Delivery;
 use App\Models\Utilities\Report;
@@ -164,6 +166,18 @@ class Ticket extends Model implements HasMedia
     public function warranty()
     {
         return $this->hasOne(Warranty::class);
+    }
+
+    /**
+     * The stock parts requested/consumed for this ticket (stock_item_ticket). Written only
+     * through App\Services\Stock\TicketPartService; the ledger stays authoritative.
+     */
+    public function stockParts()
+    {
+        return $this->belongsToMany(StockItem::class, 'stock_item_ticket')
+            ->using(StockItemTicket::class)
+            ->withPivot(['requested_quantity', 'reserved_quantity', 'consumed_quantity', 'returned_quantity', 'note', 'added_by'])
+            ->withTimestamps();
     }
 
     public function getUrlAttribute()

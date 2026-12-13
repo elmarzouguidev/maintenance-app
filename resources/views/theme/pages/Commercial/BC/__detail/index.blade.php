@@ -8,6 +8,9 @@
         <x-admin.page-header :title="'Bon de commande '.$command->full_number" :eyebrow="optional($command->company)->name"
             :breadcrumbs="[['label' => 'Bons de commande', 'href' => route('commercial:bcommandes.index')], ['label' => $command->full_number]]">
             <x-slot:actions>
+                @can('stock.receive')
+                    <x-admin.button href="{{ route('admin:stock:receipts.show', $command->uuid) }}" variant="secondary" icon="truck">Réceptionner en stock</x-admin.button>
+                @endcan
                 <x-admin.button variant="secondary" icon="printer" onclick="document.getElementById('print-bc').showModal()">Imprimer</x-admin.button>
                 @can('bcommandes.edit')
                     <x-admin.button href="{{ $command->edit_url }}" icon="pencil">Modifier</x-admin.button>

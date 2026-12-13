@@ -5,6 +5,28 @@
 - Browse ui-kit/static/index.html for component variants and states.
 - The kit has no full page examples yet: build pages from kit components and
   layouts, and keep the patterns consistent across screens.
+
+## Stock module
+- The app is Blade + Tailwind v4 + Alpine (x-admin.* kit). There is NO Livewire,
+  NO Bootstrap, and NO admin-panel-theme/ folder. Do not introduce them.
+- Stock is documented in docs/STOCK_MANAGEMENT.md. Read it before touching stock.
+- stock_movements is an append-only ledger and the source of truth. Never write
+  quantity/reserved_quantity directly: go through App\Services\Stock\StockService
+  (row lock + transaction + movement row). Fix a mistake with a correction movement.
+- Stock routes are named admin:stock:* (colon) under /app/stock; permissions are
+  guard "admin", ungranted by default.
+- Tickets consume parts only via TicketPartService (request/reserve/consume/return).
+  Estimates and invoices never move stock; articles.stock_item_id is provenance only.
+
+## Database engines (IMPORTANT)
+- The production database is MIXED-ENGINE: legacy tables (providers, companies, users,
+  tickets, articles, invoices, b_commands, permissions) are MyISAM; newer ones are InnoDB.
+- MySQL/MariaDB CANNOT build a foreign key to a MyISAM table (error 1824 "Failed to open the
+  referenced table"). So: a new table may use a real FK only to another NEW InnoDB table.
+  A column referencing a legacy table must be `unsignedBigInteger(...)->index()` with NO
+  `constrained()`. Enforce integrity across those edges in code, not the DB.
+- Do not convert legacy MyISAM tables to InnoDB as a side effect of a feature without an
+  explicit, approved migration plan. Keep new stock_* tables InnoDB.
   
 <laravel-boost-guidelines>
 === foundation rules ===

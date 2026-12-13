@@ -91,6 +91,7 @@ it('shows every entry once to a SuperAdmin', function () {
     expect(navigationLabels($layout))->toBe([
         'Tableau de bord',
         'Devis', 'Factures', 'Avoirs', 'Règlements', 'Bon de commande', 'Bons de livraison', 'Fournisseurs', 'Clients', 'Rapport clients',
+        'Stock', 'Mouvements de stock', 'Catégories de stock',
         'Tickets', 'Livraison', 'Diagnostiques',
         'Liste', 'Édition',
         'Sociétés', 'Utilisateurs',

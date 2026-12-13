@@ -22,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::middleware('web')->prefix('app')->name('admin:auth:')->group(base_path('routes/app-routes/login.php'));
             Route::middleware(['web', 'auth'])->prefix('app')->name('admin:')->group(base_path('routes/app-routes/routes.php'));
             Route::middleware(['web', 'auth'])->prefix('app/commercial')->name('commercial:')->group(base_path('routes/app-routes/commercial_routes.php'));
+            Route::middleware(['web', 'auth'])->prefix('app/stock')->name('admin:stock:')->group(base_path('routes/app-routes/stock-routes.php'));
             Route::middleware(['web', 'auth', 'can:backup.browse'])->prefix('app/backup')->name('admin:backup:')->group(base_path('routes/app-routes/backup-routes.php'));
             Route::middleware(['web', 'auth', 'role:SuperAdmin'])->prefix('dev')->group(base_path('routes/developper/routes.php'));
         },

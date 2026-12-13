@@ -2,6 +2,7 @@
 
 namespace App\Models\Finance;
 
+use App\Models\Stock\StockItem;
 use App\Traits\UuidGenerator;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -15,6 +16,7 @@ class Article extends Model
     // use SoftDeletes;
 
     protected $fillable = [
+        'stock_item_id',
         'articleable_id',
         'articleable_type',
         'designation',
@@ -45,6 +47,15 @@ class Article extends Model
     public function articleable()
     {
         return $this->morphTo();
+    }
+
+    /**
+     * Optional provenance link to a stock item (nullable; historical lines leave it null). It
+     * never affects the line's designation, quantity, price or the document totals.
+     */
+    public function stockItem()
+    {
+        return $this->belongsTo(StockItem::class)->withTrashed();
     }
 
     public function getFormatedMontantHtAttribute()
