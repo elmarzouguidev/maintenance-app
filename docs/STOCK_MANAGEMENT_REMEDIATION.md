@@ -267,3 +267,27 @@ six tables are watched; the classifier reads server metadata (InnoDB → true, M
 throwaway MyISAM probe table is detected as unsupported (and dropped); `stock:check` succeeds when
 tables are transactional. The two-connection receipt-lock test still passes and remains **sensitive**
 (fails if `FOR UPDATE` is removed).
+
+---
+
+## Amendment — selling price & minimum threshold removed (follow-up)
+
+**Business decision.** The shop uses stock only to track its **own consumption** of spare parts, not
+to resell them. Two item fields therefore had no meaning and were removed:
+`stock_items.selling_price` (no resale) and `stock_items.minimum_stock` (the "low stock" level it
+powered).
+
+**Change.** A forward-only migration (`2026_12_14_100200_*`) drops both columns. The fields, casts,
+validation rules, form inputs, detail rows and factory values were removed. The **"Stock faible"
+(low-stock)** dashboard card, its list, the item-list "Seuil"/"Faible" column/badge and the `state=low`
+filter were removed with it; **"Rupture de stock" (out of stock)** remains (it needs only `quantity`).
+`StockItem::isLowStock()` and `scopeLowStock()` are gone.
+
+**Untouched.** The stock ledger (`stock_movements`), `StockService`, reservations/consumption,
+purchase receipts, `StockLock`, transactions/`FOR UPDATE`, permissions and authorization, and
+`purchase_price` (used for the indicative stock value) are unchanged. No historical record used
+these two configuration columns.
+
+**Tests.** Existing stock tests updated (removed the two fields from form submissions/setup; the
+low-stock classification test now asserts out-of-stock and that `isLowStock` no longer exists). Stock
+suite: 64 passing; full suite unchanged at 333 passed / 10 pre-existing `media`-table failures.

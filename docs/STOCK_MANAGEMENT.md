@@ -27,8 +27,9 @@ Purchase (BCommand) -> Receive -> Store -> Reserve (ticket) -> Consume (repair) 
 
 ### 2.1 Item catalogue
 - Create / edit / delete (soft delete) a stock item: reference (auto `ART-00001` if empty),
-  barcode, name, description, category, usual supplier, unit, purchase price, selling price,
-  minimum threshold, active flag.
+  barcode, name, description, category, usual supplier, unit, purchase price, active flag.
+  (There is **no selling price** and **no minimum threshold**: the module tracks internal
+  consumption only, not resale, and offers out-of-stock only — see §4 and §8.)
 - Optional **opening balance** when creating an item, recorded as an `initial` movement.
 - The counters `quantity` and `reserved_quantity` are **never** editable from a form. They change
   only through movements.
@@ -47,7 +48,7 @@ Receive a purchase order (partial or repeated) -> stock increase.
 
 ### 2.5 Movement history & dashboard
 Read-only ledger with filters (item, type, date range, free text) and a dashboard with headline
-figures, low-stock, out-of-stock and recent movements.
+figures, out-of-stock and recent movements.
 
 ## 3. Data model
 
@@ -57,7 +58,7 @@ New tables (all additive, new forward migrations under `database/migrations/2026
 stock_categories        id, uuid, name, slug, description, active, timestamps, softDeletes
 stock_items             id, uuid, reference(unique), barcode, name, description,
                         stock_category_id -> stock_categories(null), provider_id -> providers(null),
-                        unit, purchase_price, selling_price, minimum_stock,
+                        unit, purchase_price,
                         quantity, reserved_quantity, active, timestamps, softDeletes
                         index(active, quantity)
 stock_movements         id, uuid, stock_item_id -> stock_items(restrict),
@@ -153,8 +154,8 @@ explains the *reason*.
 - **Physical quantity** = `stock_items.quantity` = Σ physical deltas of the ledger.
 - **Reserved quantity** = `stock_items.reserved_quantity` = Σ reservation deltas.
 - **Available quantity** = physical − reserved (what a new consumption/reservation may use).
-- **Low stock** = `0 < quantity ≤ minimum_stock`.
-- **Out of stock** = `quantity ≤ 0`.
+- **Out of stock** = `quantity ≤ 0`. (There is no low-stock level: the minimum threshold was
+  removed with this field reduction.)
 
 Invariants enforced by `StockService` (inside the row lock): `quantity ≥ 0` (unless the caller
 explicitly allows negative), `reserved_quantity ≥ 0`, and `reserved_quantity ≤ quantity` at all
@@ -314,8 +315,9 @@ flow. Receipt deadlocks/lock-waits are retried (see §6.1).
 ## 8. Inventory valuation
 
 **Initial release: none.** The module tracks **quantities** precisely (fixed-point
-`decimal(12,2)`), never floating point. It stores `purchase_price` and `selling_price` on the item
-and shows an indicative "valeur du stock (achat)" on the dashboard (Σ `quantity × purchase_price`).
+`decimal(12,2)`), never floating point. It stores only `purchase_price` on the item (there is no
+selling price — the stock is for internal consumption, not resale) and shows an indicative "valeur
+du stock (achat)" on the dashboard (Σ `quantity × purchase_price`).
 
 Trade-offs considered and deferred:
 - **Weighted average cost / FIFO** need per-receipt cost layers and per-consumption cost
@@ -362,7 +364,7 @@ not affect invoice totals or reports; it is a separate, future concern.
 - No **automatic reservation** when a part is requested — reservation is an explicit action.
 - No numeric **accounting valuation** (see §8).
 - `stock.reports.browse` exists but the dedicated reports screen is not built (dashboard covers the
-  essentials: current/low/out of stock and recent movements). It is **kept reserved** for the
+  essentials: current/out of stock and recent movements). It is **kept reserved** for the
   planned reports feature (see docs/STOCK_MANAGEMENT_REMEDIATION.md); it is not granted by default.
 - The local testing database is missing the `media` table, so tests that render pages loading the
   media library are skipped/covered elsewhere (unrelated to this module).
@@ -374,7 +376,8 @@ not affect invoice totals or reports; it is a separate, future concern.
 ## 12. Files
 
 - Migrations: `database/migrations/2026_12_13_*` (stock schema) and `database/migrations/2026_12_14_*`
-  (`stock_locks` registry; `stock_receipt_lines.ordered_quantity` snapshot)
+  (`stock_locks` registry; `stock_receipt_lines.ordered_quantity` snapshot;
+  `100200_*` drops `stock_items.selling_price` and `stock_items.minimum_stock`)
 - Models: `app/Models/Stock/*` (incl. `StockLock`), enum `app/Constants/StockMovementType.php`
 - Services: `app/Services/Stock/{StockService, TicketPartService, PurchaseReceiptService, InsufficientStockException}.php`
 - Support: `app/Support/Stock/{Quantity, SchemaGuard}.php`; command `app/Console/Commands/StockCheckCommand.php`

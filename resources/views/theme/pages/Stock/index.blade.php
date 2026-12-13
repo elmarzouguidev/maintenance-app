@@ -23,34 +23,10 @@
         <x-admin.stats-grid>
             <x-admin.stats-card title="Articles" :value="$stats['items']" icon="squares" href="{{ route('admin:stock:items.index') }}" />
             <x-admin.stats-card title="Rupture de stock" :value="$stats['out']" variant="danger" icon="x-circle" href="{{ route('admin:stock:items.index', ['state' => 'out']) }}" />
-            <x-admin.stats-card title="Stock faible" :value="$stats['low']" variant="warning" icon="warning" href="{{ route('admin:stock:items.index', ['state' => 'low']) }}" />
             <x-admin.stats-card title="Valeur du stock (achat)" :value="\App\Support\UiKit\Format::money($stats['value'])" variant="info" icon="banknotes" />
         </x-admin.stats-grid>
 
         <div class="grid gap-6 lg:grid-cols-2">
-            <section aria-labelledby="stock-low-title" class="admin-card">
-                <div class="admin-card-header">
-                    <h2 id="stock-low-title" class="admin-section-title">Stock faible</h2>
-                </div>
-                <div class="admin-card-body">
-                    @if ($lowStock->isEmpty())
-                        <p class="text-small text-fg-muted">Aucun article sous le seuil minimum.</p>
-                    @else
-                        <ul class="divide-y divide-line">
-                            @foreach ($lowStock as $item)
-                                <li class="flex items-center justify-between gap-3 py-2.5">
-                                    <a href="{{ $item->url }}" class="min-w-0">
-                                        <p class="truncate font-medium text-fg hover:underline">{{ $item->name }}</p>
-                                        <p class="text-small text-fg-muted tabular-nums">{{ $item->reference }} · {{ optional($item->category)->name }}</p>
-                                    </a>
-                                    <x-admin.badge variant="warning">{{ rtrim(rtrim(number_format((float) $item->quantity, 2, ',', ' '), '0'), ',') }} / {{ rtrim(rtrim(number_format((float) $item->minimum_stock, 2, ',', ' '), '0'), ',') }}</x-admin.badge>
-                                </li>
-                            @endforeach
-                        </ul>
-                    @endif
-                </div>
-            </section>
-
             <section aria-labelledby="stock-out-title" class="admin-card">
                 <div class="admin-card-header">
                     <h2 id="stock-out-title" class="admin-section-title">Rupture de stock</h2>

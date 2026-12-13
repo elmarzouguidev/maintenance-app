@@ -34,7 +34,7 @@ it('forbids a user without stock permissions from the stock dashboard', function
 });
 
 it('shows the stock dashboard to a permitted user', function () {
-    StockItem::factory()->create(['quantity' => 0, 'minimum_stock' => 5]);
+    StockItem::factory()->create(['quantity' => 0]);
 
     $this->actingAs($this->superAdmin)
         ->get(route('admin:stock:home'))
@@ -49,8 +49,6 @@ it('creates a stock item with an opening balance movement', function () {
             'name' => 'Écran 15"',
             'unit' => 'unité',
             'purchase_price' => 1000,
-            'selling_price' => 1500,
-            'minimum_stock' => 2,
             'initial_quantity' => 8,
             'active' => 1,
         ])
@@ -70,8 +68,6 @@ it('updates a stock item without touching its counters', function () {
             'name' => 'Nom modifié',
             'unit' => 'unité',
             'purchase_price' => 10,
-            'selling_price' => 20,
-            'minimum_stock' => 1,
             'active' => 1,
             // A malicious quantity must be ignored (not in rules / fillable path).
             'quantity' => 9999,

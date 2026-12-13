@@ -34,8 +34,6 @@ class StockItem extends Model
         'provider_id',
         'unit',
         'purchase_price',
-        'selling_price',
-        'minimum_stock',
         'quantity',
         'reserved_quantity',
         'active',
@@ -48,8 +46,6 @@ class StockItem extends Model
     {
         return [
             'purchase_price' => 'decimal:2',
-            'selling_price' => 'decimal:2',
-            'minimum_stock' => 'decimal:2',
             'quantity' => 'decimal:2',
             'reserved_quantity' => 'decimal:2',
             'active' => 'boolean',
@@ -87,11 +83,6 @@ class StockItem extends Model
         return Quantity::sub($this->quantity, $this->reserved_quantity);
     }
 
-    public function isLowStock(): bool
-    {
-        return (float) $this->quantity > 0 && (float) $this->quantity <= (float) $this->minimum_stock;
-    }
-
     public function isOutOfStock(): bool
     {
         return (float) $this->quantity <= 0;
@@ -118,11 +109,6 @@ class StockItem extends Model
                 $query->orWhere($column, 'like', '%'.$search.'%');
             }
         }))->orderBy('name');
-    }
-
-    public function scopeLowStock(Builder $query): void
-    {
-        $query->where('quantity', '>', 0)->whereColumn('quantity', '<=', 'minimum_stock');
     }
 
     public function scopeOutOfStock(Builder $query): void

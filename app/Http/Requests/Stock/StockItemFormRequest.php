@@ -33,8 +33,6 @@ class StockItemFormRequest extends FormRequest
             'provider_id' => ['nullable', 'integer', 'exists:providers,id'],
             'unit' => ['required', 'string', 'max:20'],
             'purchase_price' => ['required', 'numeric', 'min:0', 'max:99999999'],
-            'selling_price' => ['required', 'numeric', 'min:0', 'max:99999999'],
-            'minimum_stock' => ['required', 'numeric', 'min:0', 'max:99999999'],
             'active' => ['nullable', 'boolean'],
         ];
     }
@@ -49,8 +47,6 @@ class StockItemFormRequest extends FormRequest
             'name' => 'désignation',
             'unit' => 'unité',
             'purchase_price' => 'prix d’achat',
-            'selling_price' => 'prix de vente',
-            'minimum_stock' => 'seuil minimum',
         ];
     }
 }

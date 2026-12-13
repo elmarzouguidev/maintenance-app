@@ -75,15 +75,13 @@ it('rebuilds the counters from the ledger without deleting movements', function 
         ->and($item->movements()->count())->toBe(2);
 });
 
-it('classifies low and out of stock items', function () {
-    $low = StockItem::factory()->create(['quantity' => 3, 'minimum_stock' => 5]);
-    $out = StockItem::factory()->create(['quantity' => 0, 'minimum_stock' => 5]);
-    $ok = StockItem::factory()->create(['quantity' => 50, 'minimum_stock' => 5]);
+it('classifies out-of-stock items (low-stock was removed with the minimum threshold)', function () {
+    $out = StockItem::factory()->create(['quantity' => 0]);
+    $inStock = StockItem::factory()->create(['quantity' => 50]);
 
-    expect($low->isLowStock())->toBeTrue()
-        ->and($out->isOutOfStock())->toBeTrue()
-        ->and($ok->isLowStock())->toBeFalse()
-        ->and($ok->isOutOfStock())->toBeFalse();
+    expect($out->isOutOfStock())->toBeTrue()
+        ->and($inStock->isOutOfStock())->toBeFalse()
+        ->and(method_exists($out, 'isLowStock'))->toBeFalse();
 });
 
 it('never writes a movement with a non-positive quantity', function () {

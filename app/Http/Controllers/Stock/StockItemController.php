@@ -30,14 +30,13 @@ class StockItemController extends Controller
         $search = ListSearch::term();
 
         $request->validate([
-            'state' => ['nullable', Rule::in(['low', 'out'])],
+            'state' => ['nullable', Rule::in(['out'])],
             'stock_category_id' => ['nullable', 'integer'],
         ]);
 
         $items = StockItem::query()
             ->listing($search)
             ->when($request->filled('stock_category_id'), fn ($q) => $q->where('stock_category_id', (int) $request->input('stock_category_id')))
-            ->when($request->input('state') === 'low', fn ($q) => $q->lowStock())
             ->when($request->input('state') === 'out', fn ($q) => $q->outOfStock())
             ->with('category:id,name')
             ->paginate(self::PER_PAGE)

@@ -23,8 +23,6 @@ class StockItemFactory extends Factory
             'description' => $this->faker->sentence(),
             'unit' => 'unité',
             'purchase_price' => 100,
-            'selling_price' => 150,
-            'minimum_stock' => 5,
             'quantity' => 0,
             'reserved_quantity' => 0,
             'active' => true,

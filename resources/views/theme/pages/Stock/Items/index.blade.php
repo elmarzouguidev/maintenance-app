@@ -33,7 +33,7 @@
                 <x-admin.form-select name="stock_category_id" label="Catégorie" :placeholder="'Toutes les catégories'"
                     :options="$categories->pluck('name', 'id')->all()" :value="(string) $filters['stock_category_id']" />
                 <x-admin.form-select name="state" label="État" :placeholder="'Tous les états'"
-                    :options="['low' => 'Stock faible', 'out' => 'Rupture de stock']" :value="(string) $filters['state']" />
+                    :options="['out' => 'Rupture de stock']" :value="(string) $filters['state']" />
             </div>
             <div class="flex flex-wrap items-center gap-3">
                 <x-admin.button type="submit" variant="secondary" icon="search">Rechercher</x-admin.button>
@@ -61,7 +61,7 @@
                     @endif
                 </div>
             @else
-                <x-admin.table :headers="['Référence', 'Désignation', 'Catégorie', 'Stock', 'Disponible', 'Seuil', 'État', '']">
+                <x-admin.table :headers="['Référence', 'Désignation', 'Catégorie', 'Stock', 'Disponible', 'État', '']">
                     @foreach ($items as $item)
                         <tr>
                             <td class="font-medium tabular-nums">{{ $item->reference }}</td>
@@ -71,12 +71,9 @@
                             <td>{{ optional($item->category)->name ?: '—' }}</td>
                             <td class="tabular-nums">{{ rtrim(rtrim(number_format((float) $item->quantity, 2, ',', ' '), '0'), ',') }} {{ $item->unit }}</td>
                             <td class="tabular-nums">{{ rtrim(rtrim(number_format($item->availableQuantity(), 2, ',', ' '), '0'), ',') }}</td>
-                            <td class="tabular-nums">{{ rtrim(rtrim(number_format((float) $item->minimum_stock, 2, ',', ' '), '0'), ',') }}</td>
                             <td>
                                 @if ($item->isOutOfStock())
                                     <x-admin.badge variant="danger">Rupture</x-admin.badge>
-                                @elseif ($item->isLowStock())
-                                    <x-admin.badge variant="warning">Faible</x-admin.badge>
                                 @else
                                     <x-admin.badge variant="success">OK</x-admin.badge>
                                 @endif

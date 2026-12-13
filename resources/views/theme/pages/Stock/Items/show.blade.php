@@ -18,8 +18,6 @@
             <x-slot:actions>
                 @if ($item->isOutOfStock())
                     <x-admin.badge variant="danger">Rupture</x-admin.badge>
-                @elseif ($item->isLowStock())
-                    <x-admin.badge variant="warning">Stock faible</x-admin.badge>
                 @else
                     <x-admin.badge variant="success">En stock</x-admin.badge>
                 @endif
@@ -33,7 +31,6 @@
             <x-admin.stats-card title="Stock physique" :value="$qty($item->quantity).' '.$item->unit" icon="squares" />
             <x-admin.stats-card title="Réservé" :value="$qty($item->reserved_quantity)" variant="warning" icon="inbox" />
             <x-admin.stats-card title="Disponible" :value="$qty($item->availableQuantity())" variant="info" icon="check-circle" />
-            <x-admin.stats-card title="Seuil minimum" :value="$qty($item->minimum_stock)" variant="neutral" icon="warning" />
         </x-admin.stats-grid>
 
         <x-admin.detail-page>
@@ -45,7 +42,6 @@
                         <x-admin.detail-item label="Catégorie">{{ optional($item->category)->name ?: '—' }}</x-admin.detail-item>
                         <x-admin.detail-item label="Fournisseur habituel">{{ optional($item->provider)->entreprise ?: '—' }}</x-admin.detail-item>
                         <x-admin.detail-item label="Prix d’achat"><x-admin.amount :value="$item->purchase_price" /></x-admin.detail-item>
-                        <x-admin.detail-item label="Prix de vente"><x-admin.amount :value="$item->selling_price" /></x-admin.detail-item>
                         <x-admin.detail-item label="État">{{ $item->active ? 'Actif' : 'Inactif' }}</x-admin.detail-item>
                     </dl>
                     @if ($item->description)

@@ -21,8 +21,6 @@
                 <x-admin.form-input name="unit" label="Unité" value="unité" required />
                 <x-admin.form-input name="initial_quantity" type="number" step="0.01" min="0" label="Stock initial" value="0" help="Enregistré comme mouvement « stock initial »." />
                 <x-admin.form-input name="purchase_price" type="number" step="0.01" min="0" label="Prix d’achat" value="0" required />
-                <x-admin.form-input name="selling_price" type="number" step="0.01" min="0" label="Prix de vente" value="0" required />
-                <x-admin.form-input name="minimum_stock" type="number" step="0.01" min="0" label="Seuil minimum" value="0" required />
                 <x-admin.textarea name="description" label="Description" rows="3" class="md:col-span-2" />
                 <label class="md:col-span-2 flex items-center gap-2 text-body text-fg">
                     <input type="checkbox" name="active" value="1" checked class="size-4 rounded border-line-strong">
