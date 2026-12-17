@@ -55,7 +55,7 @@
             </div>
 
             @if ($photos->isNotEmpty())
-                <x-stock.photo-gallery :photos="$photos">
+                <x-photo-gallery :photos="$photos" thumb-conversion="thumb">
                     <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         @foreach ($photos as $index => $photo)
                             <li class="admin-card overflow-hidden">
@@ -76,7 +76,7 @@
                             </li>
                         @endforeach
                     </ul>
-                </x-stock.photo-gallery>
+                </x-photo-gallery>
             @endif
         </section>
     </div>

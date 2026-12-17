@@ -43,17 +43,26 @@
             <div class="admin-card p-5 sm:p-6">
                 <x-admin.detail-section :title="$ticket->article">
                     <div class="text-body text-fg">{!! sanitize_html($ticket->description) !!}</div>
-                    <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Photos">
-                        @forelse ($photos as $photo)
-                            <li>
-                                <a href="{{ $photo->getFullUrl() }}" target="_blank" rel="noopener" class="block overflow-hidden rounded-control border border-line hover:border-line-strong">
-                                    <img src="{{ $photo->getFullUrl() }}" alt="Photo {{ $loop->iteration }} : {{ $ticket->article }}" class="aspect-square w-full object-cover" loading="lazy">
-                                </a>
-                            </li>
-                        @empty
+                    @if ($photos->isNotEmpty())
+                        <x-photo-gallery :photos="$photos" :label="'Photos du ticket '.$ticket->code">
+                            <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Photos">
+                                @foreach ($photos as $index => $photo)
+                                    <li>
+                                        <a href="{{ $photo->getFullUrl() }}" target="_blank" rel="noopener"
+                                            x-on:click.prevent="open({{ $index }})"
+                                            aria-label="Ouvrir la photo {{ $loop->iteration }} sur {{ $loop->count }} : {{ $ticket->article }}"
+                                            class="group block overflow-hidden rounded-control border border-line hover:border-line-strong focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
+                                            <img src="{{ $photo->getFullUrl() }}" alt="Photo {{ $loop->iteration }} : {{ $ticket->article }}" class="aspect-square w-full object-cover transition-opacity duration-150 group-hover:opacity-90" loading="lazy">
+                                        </a>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </x-photo-gallery>
+                    @else
+                        <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Photos">
                             <li><x-tickets.photo-placeholder class="aspect-square rounded-control border border-dashed border-line-strong" /></li>
-                        @endforelse
-                    </ul>
+                        </ul>
+                    @endif
                 </x-admin.detail-section>
 
                 @if ($user->can('diagnostic.confirm'))

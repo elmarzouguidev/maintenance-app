@@ -1,22 +1,23 @@
 {{--
-    Stock photo gallery viewer: wraps a thumbnail grid (slot) and adds a native <dialog> lightbox
+    Photo gallery viewer: wraps a thumbnail grid (slot) and adds a native <dialog> lightbox
     slider for the same photos. Thumbnails call open(index) from the slot scope; links keep their
-    href so the full image still opens in a tab without JavaScript.
+    href so the full image still opens in a tab without JavaScript. Pass thumb-conversion when
+    the collection has a thumbnail conversion (e.g. "thumb"); otherwise the full URL is used.
 --}}
-@props(['photos', 'label' => 'Galerie photos'])
+@props(['photos', 'label' => 'Galerie photos', 'thumbConversion' => null])
 
 @php
-    $galleryId = $attributes->get('id', 'stock-photo-gallery-'.\Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(8)));
+    $galleryId = $attributes->get('id', 'photo-gallery-'.\Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(8)));
     $gallery = $photos->values()->map(fn ($photo): array => [
         'name' => $photo->name,
-        'thumb' => $photo->getUrl('thumb'),
+        'thumb' => $thumbConversion ? $photo->getUrl($thumbConversion) : $photo->getFullUrl(),
         'full' => $photo->getFullUrl(),
         'size' => $photo->human_readable_size,
     ])->all();
 @endphp
 
 <div {{ $attributes->merge(['id' => $galleryId])->class('relative') }}
-    data-stock-photo-gallery
+    data-photo-gallery
     x-data="{
         photos: @js($gallery),
         activeIndex: null,

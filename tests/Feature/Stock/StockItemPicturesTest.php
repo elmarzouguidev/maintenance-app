@@ -86,7 +86,7 @@ it('wires the photo gallery lightbox on the item and edit pages', function () {
     foreach ([$item->url, $item->edit_url] as $url) {
         $this->get($url)
             ->assertOk()
-            ->assertSee('data-stock-photo-gallery', false)
+            ->assertSee('data-photo-gallery', false)
             ->assertSee('x-ref="lightbox"', false)
             ->assertSee('x-on:click.prevent="open(0)"', false)
             ->assertSee('x-on:click.prevent="open(1)"', false)
@@ -105,11 +105,11 @@ it('does not render the gallery viewer when an item has no photos', function () 
 
     $this->get($item->url)
         ->assertOk()
-        ->assertDontSee('data-stock-photo-gallery', false);
+        ->assertDontSee('data-photo-gallery', false);
 
     $this->get($item->edit_url)
         ->assertOk()
-        ->assertDontSee('data-stock-photo-gallery', false);
+        ->assertDontSee('data-photo-gallery', false);
 });
 
 it('rejects non-image photos on stock item creation', function () {

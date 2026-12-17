@@ -38,7 +38,7 @@
             <div class="admin-card p-5 sm:p-6">
                 @if ($photos->isNotEmpty())
                     <x-admin.detail-section title="Photos" :description="$photos->count().' photo(s)'">
-                        <x-stock.photo-gallery :photos="$photos">
+                        <x-photo-gallery :photos="$photos" thumb-conversion="thumb">
                             <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                                 @foreach ($photos as $index => $photo)
                                     <li class="overflow-hidden rounded-panel border border-line bg-surface-muted">
@@ -51,7 +51,7 @@
                                     </li>
                                 @endforeach
                             </ul>
-                        </x-stock.photo-gallery>
+                        </x-photo-gallery>
                     </x-admin.detail-section>
                 @endif
 

@@ -137,6 +137,48 @@ it('renders the photos page with the upload form', function () {
         ->assertSee('Aucune photo');
 });
 
+it('opens the ticket photos in the gallery lightbox on the overview, diagnostic and photos pages', function () {
+    Storage::fake('public');
+    insertTicketStatuses();
+    $ticket = insertTicket($this->client->id, '1042');
+    foreach (['face.jpg', 'dos.jpg'] as $name) {
+        $ticket->addMedia(UploadedFile::fake()->image($name, 300, 300))
+            ->toMediaCollection('tickets-images');
+    }
+
+    $photos = $ticket->getMedia('tickets-images');
+    $technician = User::factory()->create();
+    $technician->givePermissionTo(technicianPermissions());
+
+    $pages = [
+        [$this->user, $ticket->url],
+        [$technician, $ticket->diagnose_url],
+        [$this->user, $ticket->media_url],
+    ];
+
+    foreach ($pages as [$user, $url]) {
+        $this->actingAs($user)
+            ->get($url)
+            ->assertOk()
+            ->assertSee('data-photo-gallery', false)
+            ->assertSee('x-ref="lightbox"', false)
+            ->assertSee('x-on:click.prevent="open(0)"', false)
+            ->assertSee('x-on:click.prevent="open(1)"', false)
+            ->assertSee('aria-label="Photo précédente"', false)
+            ->assertSee('aria-label="Photo suivante"', false)
+            ->assertSee('aria-label="Fermer la galerie"', false)
+            ->assertSee('Miniatures des photos', false)
+            ->assertSee('x-on:keydown.arrow-left.prevent="previous()"', false)
+            ->assertSee($photos[0]->getFullUrl(), false)
+            ->assertSee($photos[1]->getFullUrl(), false);
+    }
+
+    $this->actingAs($this->user)
+        ->get($ticket->media_url)
+        ->assertOk()
+        ->assertSee(route('admin:tickets.media.delete', ['ticket' => $ticket->uuid, 'mediaId' => $photos[0]->id]), false);
+});
+
 it('shows the history of the ticket from its own page', function () {
     insertTicketStatuses();
     $ticket = insertTicket($this->client->id, '1042');
