@@ -19,6 +19,7 @@
         $user = auth()->user();
         $isTechnician = $user->worksOnTickets();
         $canCreate = $user->can('ticket.create');
+        $canClose = $user->can('ticket.close');
         $filters = (array) request()->input('appFilter', []);
         $kept = array_filter(\Illuminate\Support\Arr::only($filters, ['GetClient', 'GetStatus', 'GetEtat', 'GetRetour']), fn ($value) => $value !== null && $value !== '');
         $toPicker = fn (?string $date): string => $date && \Illuminate\Support\Carbon::hasFormat($date, 'd-m-Y') ? \Illuminate\Support\Carbon::createFromFormat('d-m-Y', $date)->format('Y-m-d') : '';
@@ -40,7 +41,7 @@
         $headers = array_merge(['Ticket', 'Client', 'Article', 'Entrée', 'Statut', 'Délai', 'Technicien'], $isTechnician ? ['Diagnostic'] : [], ['']);
     @endphp
 
-    <div class="space-y-6">
+    <div class="space-y-6" x-data="{ closing: { action: '', code: '' }, openClose(action, code) { this.closing = { action, code }; document.getElementById('close-ticket').showModal(); } }">
         <x-admin.page-header :title="$pageTitle" :description="$allTickets ? 'Tous les tickets, du plus récent au plus ancien.' : 'Les tickets ni diagnostiqués ni traités, du plus récent au plus ancien.'">
             <x-slot:actions>
                 <x-admin.button href="{{ route('admin:warranty.index') }}" variant="secondary" icon="shield">Garanties</x-admin.button>
@@ -136,11 +137,17 @@
                             <td class="text-end">
                                 <div class="flex items-center justify-end gap-2">
                                     <x-admin.icon-button icon="photo" :label="'Photos du ticket '.$ticket->code" href="{{ $ticket->media_url }}" size="sm" />
-                                    @can('ticket.edit')
-                                        <x-admin.icon-button icon="pencil" :label="'Modifier le ticket '.$ticket->code" href="{{ $ticket->edit }}" size="sm" />
-                                    @endcan
-                                    @if ($user->can('ticket.reassign') && $ticket->user_id !== null)
-                                        <x-admin.icon-button icon="arrows" :label="'Réassigner le ticket '.$ticket->code" href="{{ $ticket->edit }}#reassignment" size="sm" />
+                                    @if (! $ticket->isClosed())
+                                        @can('ticket.edit')
+                                            <x-admin.icon-button icon="pencil" :label="'Modifier le ticket '.$ticket->code" href="{{ $ticket->edit }}" size="sm" />
+                                        @endcan
+                                        @if ($user->can('ticket.reassign') && $ticket->user_id !== null)
+                                            <x-admin.icon-button icon="arrows" :label="'Réassigner le ticket '.$ticket->code" href="{{ $ticket->edit }}#reassignment" size="sm" />
+                                        @endif
+                                        @if ($canClose)
+                                            <x-admin.icon-button icon="x-circle" :label="'Clôturer le ticket '.$ticket->code" size="sm" class="text-status-danger hover:bg-status-danger-soft hover:text-status-danger-strong"
+                                                x-on:click="openClose({{ \Illuminate\Support\Js::from(route('admin:tickets.close', $ticket->uuid)) }}, {{ \Illuminate\Support\Js::from((string) $ticket->code) }})" />
+                                        @endif
                                     @endif
                                 </div>
                             </td>
@@ -151,5 +158,19 @@
                 {{ $tickets->links('pagination::admin') }}
             @endif
         </section>
+
+        @if ($canClose && $tickets->contains(fn ($ticket) => ! $ticket->isClosed()))
+            <x-admin.modal id="close-ticket" title="Clôturer le ticket ?" description="Le ticket passera au statut « Clôturé » et ne sera plus suivi par les délais SLA. L’historique est conservé.">
+                <form id="close-ticket-form" method="POST" x-bind:action="closing.action" class="grid gap-4">
+                    @csrf
+                    <p class="text-small text-fg">Ticket <span class="font-medium tabular-nums" x-text="closing.code"></span></p>
+                    <x-admin.textarea name="reason" label="Motif (facultatif)" rows="2" placeholder="Pourquoi ce ticket est-il clôturé ?" />
+                </form>
+                <x-slot:footer>
+                    <x-admin.button variant="secondary" onclick="this.closest('dialog').close()">Annuler</x-admin.button>
+                    <x-admin.button type="submit" form="close-ticket-form" variant="danger" icon="x-circle">Clôturer le ticket</x-admin.button>
+                </x-slot:footer>
+            </x-admin.modal>
+        @endif
     </div>
 @endsection

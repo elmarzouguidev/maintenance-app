@@ -69,6 +69,13 @@ it('forces a ticket closed with a history entry and hides its aging indicators',
         ->assertSee('Clôturer le ticket');
 
     $this->actingAs($this->admin)
+        ->get(route('admin:tickets.list.old'))
+        ->assertOk()
+        ->assertSee('Clôturer le ticket 1042')
+        ->assertSee('Modifier le ticket 1042')
+        ->assertSee('id="close-ticket"', false);
+
+    $this->actingAs($this->admin)
         ->post(route('admin:tickets.close', $ticket->uuid), ['reason' => 'Client injoignable'])
         ->assertRedirect($ticket->url)
         ->assertSessionHas('success', 'Le ticket a été clôturé.');
@@ -103,6 +110,9 @@ it('forces a ticket closed with a history entry and hides its aging indicators',
         ->assertOk()
         ->assertSee('>1042<', false)
         ->assertSee('Clôturé')
+        ->assertDontSee('Modifier le ticket 1042')
+        ->assertDontSee('Clôturer le ticket 1042')
+        ->assertDontSee('id="close-ticket"', false)
         ->assertDontSee('En retard')
         ->assertDontSee('bg-status-danger-soft', false);
 
@@ -125,6 +135,14 @@ it('lets a user with the permission close a ticket and refuses a user without it
         ->assertOk()
         ->assertDontSee('Clôturer le ticket');
 
+    $this->actingAs($viewer)
+        ->withViewErrors([])
+        ->get(route('admin:tickets.list.old'))
+        ->assertOk()
+        ->assertSee('>1042<', false)
+        ->assertDontSee('Clôturer le ticket 1042')
+        ->assertDontSee('id="close-ticket"', false);
+
     $this->post(route('admin:tickets.close', $allowed->uuid))
         ->assertForbidden();
     expect((int) $allowed->fresh()->status)->toBe(Status::A_REPARER);
@@ -133,6 +151,13 @@ it('lets a user with the permission close a ticket and refuses a user without it
         ->get($allowed->url)
         ->assertOk()
         ->assertSee('Clôturer le ticket');
+
+    $this->actingAs($closer)
+        ->withViewErrors([])
+        ->get(route('admin:tickets.list.old'))
+        ->assertOk()
+        ->assertSee('Clôturer le ticket 1042')
+        ->assertSee('id="close-ticket"', false);
 
     $this->post(route('admin:tickets.close', $allowed->uuid))
         ->assertRedirect($allowed->url);
@@ -151,6 +176,41 @@ it('lets a user with the permission close a ticket and refuses a user without it
         ->assertRedirect($closed->url);
 
     expect(DB::table('ticket_status')->where('ticket_id', $closed->id)->where('status_id', Status::CLOSED)->count())->toBe(1);
+});
+
+it('hides reassignment and editing on closed rows but keeps viewing the photos', function () {
+    $technician = User::factory()->create();
+    $open = insertTicket($this->client->id, '1042', ['etat' => Etat::REPARABLE, 'status' => Status::A_REPARER, 'user_id' => $technician->id]);
+    insertTicket($this->client->id, '1043', ['status' => Status::CLOSED, 'user_id' => $technician->id]);
+
+    $this->actingAs($this->admin)
+        ->withViewErrors([])
+        ->get(route('admin:tickets.list.old'))
+        ->assertOk()
+        ->assertSee('Clôturer le ticket 1042')
+        ->assertSee('Modifier le ticket 1042')
+        ->assertSee('Réassigner le ticket 1042')
+        ->assertSee('Photos du ticket 1043')
+        ->assertDontSee('Clôturer le ticket 1043')
+        ->assertDontSee('Modifier le ticket 1043')
+        ->assertDontSee('Réassigner le ticket 1043')
+        ->assertSee('openClose(', false);
+
+    $this->actingAs($this->admin)
+        ->post(route('admin:tickets.close', $open->uuid))
+        ->assertRedirect($open->url);
+
+    expect((int) $open->fresh()->status)->toBe(Status::CLOSED);
+
+    $this->actingAs($this->admin)
+        ->withViewErrors([])
+        ->get(route('admin:tickets.list.old'))
+        ->assertOk()
+        ->assertSee('Photos du ticket 1042')
+        ->assertDontSee('Clôturer le ticket 1042')
+        ->assertDontSee('Modifier le ticket 1042')
+        ->assertDontSee('Réassigner le ticket 1042')
+        ->assertDontSee('id="close-ticket"', false);
 });
 
 it('never treats a closed ticket as overdue, even when a threshold is configured for it', function () {
