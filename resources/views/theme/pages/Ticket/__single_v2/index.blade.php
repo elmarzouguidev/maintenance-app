@@ -26,9 +26,11 @@
                 @if ($seesReports)
                     <x-admin.button href="{{ route('admin:tickets.report.generate', $ticket->uuid) }}" target="_blank" rel="noopener" variant="secondary" icon="document">Rapport complet</x-admin.button>
                 @endif
-                @can('ticket.edit')
-                    <x-admin.button href="{{ $ticket->edit }}" icon="pencil">Modifier</x-admin.button>
-                @endcan
+                @if (! $ticket->isClosed())
+                    @can('ticket.edit')
+                        <x-admin.button href="{{ $ticket->edit }}" icon="pencil">Modifier</x-admin.button>
+                    @endcan
+                @endif
                 @can('ticket.close')
                     @if (! $ticket->isClosed())
                         <x-admin.button variant="danger" icon="x-circle" onclick="document.getElementById('close-ticket').showModal()">Clôturer le ticket</x-admin.button>

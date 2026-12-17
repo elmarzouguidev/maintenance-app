@@ -204,6 +204,10 @@ class TicketController extends Controller
     {
         $this->authorize('update', $ticket);
 
+        if ($ticket->isClosed()) {
+            return redirect($ticket->url)->with('error', 'Ce ticket est clôturé et ne peut plus être modifié.');
+        }
+
         $ticket->load('statuses');
 
         // Get all technicians for reassignment (Super Admin only)
@@ -228,6 +232,10 @@ class TicketController extends Controller
     public function update(TicketUpdateFormRequest $request, Ticket $ticket)
     {
         $this->authorize('update', $ticket);
+
+        if ($ticket->isClosed()) {
+            return redirect($ticket->url)->with('error', 'Ce ticket est clôturé et ne peut plus être modifié.');
+        }
 
         $createdAt = Carbon::createFromFormat('Y-m-d H:i:s', $request->date('created_at'))->format('Y-m-d H:i:s');
 
@@ -324,6 +332,10 @@ class TicketController extends Controller
     public function reassign(Request $request, Ticket $ticket)
     {
         $this->authorize('canReassign', $ticket);
+
+        if ($ticket->isClosed()) {
+            return redirect($ticket->url)->with('error', 'Ce ticket est clôturé et ne peut plus être réassigné.');
+        }
 
         $request->validate([
             'technicien_id' => 'required|exists:users,id',

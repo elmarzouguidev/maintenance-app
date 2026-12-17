@@ -213,6 +213,69 @@ it('hides reassignment and editing on closed rows but keeps viewing the photos',
         ->assertDontSee('id="close-ticket"', false);
 });
 
+it('blocks editing and reassignment of a closed ticket even with the permissions or as SuperAdmin', function () {
+    $editor = userWithPermissions(['ticket.browse', 'ticket.read', 'ticket.edit', 'ticket.reassign']);
+    $technician = User::factory()->create(['nom' => 'Amrani', 'prenom' => 'Youssef', 'active' => true]);
+    $technician->givePermissionTo(technicianPermissions());
+
+    $closed = insertTicket($this->client->id, '1042', [
+        'article' => 'Imprimante laser',
+        'description' => '<p>Ne démarre plus</p>',
+        'etat' => Etat::REPARABLE,
+        'status' => Status::CLOSED,
+        'user_id' => $this->admin->id,
+    ]);
+
+    expect($editor->can('update', $closed))->toBeFalse()
+        ->and($editor->can('canReassign', $closed))->toBeFalse();
+
+    $this->actingAs($this->admin)
+        ->get($closed->url)
+        ->assertOk()
+        ->assertDontSee('href="'.$closed->edit.'"', false);
+
+    $this->actingAs($this->admin)
+        ->get($closed->edit)
+        ->assertRedirect($closed->url)
+        ->assertSessionHas('error');
+
+    $update = ['article' => 'Modifié', 'description' => '<p>Modifié</p>', 'client_id' => $this->client->id, 'created_at' => '18-11-2026'];
+    $reassign = ['technicien_id' => $technician->id, 'reassignment_reason' => 'Test'];
+
+    $this->actingAs($this->admin)
+        ->put($closed->update_url, $update)
+        ->assertRedirect($closed->url)
+        ->assertSessionHas('error');
+
+    $this->actingAs($this->admin)
+        ->post(route('admin:tickets.reassign', $closed->uuid), $reassign)
+        ->assertRedirect($closed->url)
+        ->assertSessionHas('error');
+
+    $closed->refresh();
+
+    expect($closed->article)->toBe('Imprimante laser')
+        ->and((int) $closed->user_id)->toBe($this->admin->id)
+        ->and((int) $closed->status)->toBe(Status::CLOSED);
+
+    $historyCount = DB::table('ticket_status')->where('ticket_id', $closed->id)->count();
+
+    $this->actingAs($editor)
+        ->get($closed->edit)
+        ->assertForbidden();
+
+    $this->actingAs($editor)
+        ->put($closed->update_url, $update)
+        ->assertForbidden();
+
+    $this->actingAs($editor)
+        ->post(route('admin:tickets.reassign', $closed->uuid), $reassign)
+        ->assertForbidden();
+
+    expect($closed->fresh()->article)->toBe('Imprimante laser')
+        ->and(DB::table('ticket_status')->where('ticket_id', $closed->id)->count())->toBe($historyCount);
+});
+
 it('never treats a closed ticket as overdue, even when a threshold is configured for it', function () {
     config()->set('ticket-sla.thresholds', [Status::A_REPARER => 1, Status::CLOSED => 1]);
     DB::table('companies')->insert(['id' => 1, 'uuid' => (string) Str::uuid(), 'name' => 'CASA MAINTENANCE', 'addresse' => 'Casablanca', 'ice' => '001234567890123']);

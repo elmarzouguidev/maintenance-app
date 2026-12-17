@@ -9,7 +9,7 @@
 @section('title', 'Modifier le ticket '.$ticket->code)
 
 @section('content')
-    @php($canReassign = auth()->user()->can('ticket.reassign'))
+    @php($canReassign = auth()->user()->can('ticket.reassign') && ! $ticket->isClosed())
 
     <div class="mx-auto w-full max-w-7xl space-y-6">
         <x-admin.page-header :title="'Modifier le ticket '.$ticket->code" :eyebrow="optional($ticket->client)->entreprise"

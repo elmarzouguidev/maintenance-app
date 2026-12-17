@@ -43,6 +43,10 @@ class TicketPolicy
 
     public function update(User $user, Ticket $ticket)
     {
+        if ($ticket->isClosed()) {
+            return Response::deny('désolé ce ticket est clôturé et ne peut plus être modifié .');
+        }
+
         return $user->checkPermissionTo('ticket.edit')
             ? Response::allow()
             : Response::deny("désolé vous n'avez pas l'autorisation de modifier ce ticket .");
@@ -117,6 +121,10 @@ class TicketPolicy
 
     public function canReassign(User $user, Ticket $ticket)
     {
+        if ($ticket->isClosed()) {
+            return Response::deny('désolé ce ticket est clôturé et ne peut plus être réassigné .');
+        }
+
         return $user->checkPermissionTo('ticket.reassign')
             ? Response::allow()
             : Response::deny("désolé vous n'avez pas l'autorisation de réassigner ce ticket .");
