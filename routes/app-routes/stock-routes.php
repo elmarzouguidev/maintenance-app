@@ -4,6 +4,7 @@ use App\Http\Controllers\Stock\StockAdjustmentController;
 use App\Http\Controllers\Stock\StockCategoryController;
 use App\Http\Controllers\Stock\StockDashboardController;
 use App\Http\Controllers\Stock\StockItemController;
+use App\Http\Controllers\Stock\StockItemPhotoController;
 use App\Http\Controllers\Stock\StockMovementController;
 use App\Http\Controllers\Stock\StockPurchaseReceiptController;
 use App\Http\Controllers\Stock\TicketPartController;
@@ -34,6 +35,10 @@ Route::group(['prefix' => 'items'], function () {
         Route::get('/{item}/edit', [StockItemController::class, 'edit'])->can('stock.items.manage')->name('items.edit');
         Route::post('/{item}/edit', [StockItemController::class, 'update'])->can('stock.items.manage')->name('items.update');
         Route::delete('/{item}', [StockItemController::class, 'destroy'])->can('stock.items.manage')->name('items.destroy');
+        Route::delete('/{item}/photos/{photo}', [StockItemPhotoController::class, 'destroy'])
+            ->whereNumber('photo')
+            ->can('stock.items.manage')
+            ->name('items.photos.destroy');
 
         // Manual adjustments (in / out) against this item.
         Route::post('/{item}/adjust', [StockAdjustmentController::class, 'store'])->can('stock.adjust')->name('items.adjust');

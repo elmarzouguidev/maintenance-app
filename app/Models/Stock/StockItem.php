@@ -12,18 +12,24 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
  * A stock item (spare part or product). quantity and reserved_quantity are a read model of the
  * stock_movements ledger; only App\Services\Stock\StockService writes them, inside a row lock.
  * Never trust a quantity posted by a browser: the service recomputes from the ledger.
  */
-class StockItem extends Model
+class StockItem extends Model implements HasMedia
 {
     use GetModelByUuid;
     use HasFactory;
+    use InteractsWithMedia;
     use SoftDeletes;
     use UuidGenerator;
+
+    public const PHOTO_COLLECTION = 'stock-item-photos';
 
     protected $fillable = [
         'reference',
@@ -50,6 +56,23 @@ class StockItem extends Model
             'reserved_quantity' => 'decimal:2',
             'active' => 'boolean',
         ];
+    }
+
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection(self::PHOTO_COLLECTION)
+            ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp']);
+    }
+
+    public function registerMediaConversions(?Media $media = null): void
+    {
+        $this->addMediaConversion('thumb')
+            ->performOnCollections(self::PHOTO_COLLECTION)
+            ->width(400)
+            ->height(400)
+            ->sharpen(10)
+            ->nonOptimized()
+            ->nonQueued();
     }
 
     public function category()

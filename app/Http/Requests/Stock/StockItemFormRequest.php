@@ -34,6 +34,8 @@ class StockItemFormRequest extends FormRequest
             'unit' => ['required', 'string', 'max:20'],
             'purchase_price' => ['required', 'numeric', 'min:0', 'max:99999999'],
             'active' => ['nullable', 'boolean'],
+            'photos' => ['nullable', 'array', 'max:5'],
+            'photos.*' => ['file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ];
     }
 
@@ -47,6 +49,8 @@ class StockItemFormRequest extends FormRequest
             'name' => 'désignation',
             'unit' => 'unité',
             'purchase_price' => 'prix d’achat',
+            'photos' => 'photos',
+            'photos.*' => 'photo',
         ];
     }
 }

@@ -38,7 +38,7 @@ class StockItemController extends Controller
             ->listing($search)
             ->when($request->filled('stock_category_id'), fn ($q) => $q->where('stock_category_id', (int) $request->input('stock_category_id')))
             ->when($request->input('state') === 'out', fn ($q) => $q->outOfStock())
-            ->with('category:id,name')
+            ->with(['category:id,name', 'media'])
             ->paginate(self::PER_PAGE)
             ->withQueryString();
 
@@ -61,7 +61,7 @@ class StockItemController extends Controller
     {
         abort_unless(auth()->user()->can('stock.items.manage'), 403);
 
-        $data = $request->validated();
+        $data = collect($request->validated())->except(['photos'])->all();
         $data['active'] = $request->boolean('active');
 
         $item = new StockItem($data);
@@ -73,6 +73,8 @@ class StockItemController extends Controller
             $stock->initial($item, $initial, ['user' => auth()->user(), 'note' => 'Stock initial à la création']);
         }
 
+        $this->storePhotos($item, $request);
+
         return redirect($item->url)->with('success', 'L’article de stock a été créé avec succès.');
     }
 
@@ -80,7 +82,7 @@ class StockItemController extends Controller
     {
         abort_unless(auth()->user()->can('stock.browse'), 403);
 
-        $item->load('category:id,name', 'provider:id,uuid,entreprise');
+        $item->load('category:id,name', 'provider:id,uuid,entreprise', 'media');
 
         $movements = $item->movements()
             ->with('user:id,nom,prenom')
@@ -102,6 +104,7 @@ class StockItemController extends Controller
 
         $categories = StockCategory::query()->orderBy('name')->pluck('name', 'id');
         $providers = Provider::query()->orderBy('entreprise')->pluck('entreprise', 'id');
+        $item->load('media');
 
         return view('theme.pages.Stock.Items.edit', compact('item', 'categories', 'providers'));
     }
@@ -114,8 +117,10 @@ class StockItemController extends Controller
         $data['active'] = $request->boolean('active');
 
         // Update only descriptive fields: quantity and reserved_quantity are never mass-assigned.
-        $item->fill(collect($data)->except(['quantity', 'reserved_quantity'])->all());
+        $item->fill(collect($data)->except(['photos', 'quantity', 'reserved_quantity'])->all());
         $item->save();
+
+        $this->storePhotos($item, $request);
 
         return redirect($item->url)->with('success', 'L’article de stock a été modifié avec succès.');
     }
@@ -128,5 +133,20 @@ class StockItemController extends Controller
         $item->delete();
 
         return redirect(route('admin:stock:items.index'))->with('success', 'L’article de stock a été supprimé.');
+    }
+
+    /**
+     * Attach every uploaded photo to the item's media collection. Existing photos are kept;
+     * removal goes through the dedicated photo endpoint.
+     */
+    private function storePhotos(StockItem $item, StockItemFormRequest $request): void
+    {
+        if (! $request->hasFile('photos')) {
+            return;
+        }
+
+        foreach ((array) $request->file('photos', []) as $photo) {
+            $item->addMedia($photo)->toMediaCollection(StockItem::PHOTO_COLLECTION);
+        }
     }
 }

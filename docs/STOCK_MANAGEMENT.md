@@ -31,6 +31,9 @@ Purchase (BCommand) -> Receive -> Store -> Reserve (ticket) -> Consume (repair) 
   (There is **no selling price** and **no minimum threshold**: the module tracks internal
   consumption only, not resale, and offers out-of-stock only — see §4 and §8.)
 - Optional **opening balance** when creating an item, recorded as an `initial` movement.
+- Optional **photos** on create/edit: up to 5 images per upload (JPG, PNG or WebP, 5 Mo max),
+  stored in the Media Library (`stock-item-photos`) with a generated `thumb` conversion; the
+  list shows the first thumbnail, the item page a gallery, and the edit page removes photos.
 - The counters `quantity` and `reserved_quantity` are **never** editable from a form. They change
   only through movements.
 
@@ -74,6 +77,11 @@ stock_receipt_lines     id, uuid, b_command_id -> b_commands(cascade),
                         article_id -> articles(null), stock_item_id -> stock_items(restrict),
                         quantity, user_id -> users(null), received_at, timestamps
 ```
+
+Stock item photos live in the existing Spatie Media Library `media` table (collection
+`stock-item-photos`, `thumb` conversion). Because the original media migration was removed from
+the repository while existing databases kept the table, `2026_12_17_145338_ensure_media_table_exists`
+creates it only when missing (never drops it on rollback).
 
 One existing table is **extended, never altered in behaviour**:
 
@@ -366,8 +374,6 @@ not affect invoice totals or reports; it is a separate, future concern.
 - `stock.reports.browse` exists but the dedicated reports screen is not built (dashboard covers the
   essentials: current/out of stock and recent movements). It is **kept reserved** for the
   planned reports feature (see docs/STOCK_MANAGEMENT_REMEDIATION.md); it is not granted by default.
-- The local testing database is missing the `media` table, so tests that render pages loading the
-  media library are skipped/covered elsewhere (unrelated to this module).
 - Concurrency is verified by a **deterministic two-connection lock test** (the receipt lock blocks a
   second acquisition of the same scope), not by a forked multi-process run: in the local
   environment forked children complete too fast to reliably overlap, so a fork-based test would pass
@@ -375,9 +381,10 @@ not affect invoice totals or reports; it is a separate, future concern.
 
 ## 12. Files
 
-- Migrations: `database/migrations/2026_12_13_*` (stock schema) and `database/migrations/2026_12_14_*`
+- Migrations: `database/migrations/2026_12_13_*` (stock schema), `2026_12_14_*`
   (`stock_locks` registry; `stock_receipt_lines.ordered_quantity` snapshot;
-  `100200_*` drops `stock_items.selling_price` and `stock_items.minimum_stock`)
+  `100200_*` drops `stock_items.selling_price` and `stock_items.minimum_stock`), and
+  `2026_12_17_145338_ensure_media_table_exists` (idempotent `media` table for item photos)
 - Models: `app/Models/Stock/*` (incl. `StockLock`), enum `app/Constants/StockMovementType.php`
 - Services: `app/Services/Stock/{StockService, TicketPartService, PurchaseReceiptService, InsufficientStockException}.php`
 - Support: `app/Support/Stock/{Quantity, SchemaGuard}.php`; command `app/Console/Commands/StockCheckCommand.php`

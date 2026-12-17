@@ -66,7 +66,13 @@
                         <tr>
                             <td class="font-medium tabular-nums">{{ $item->reference }}</td>
                             <td>
-                                <a href="{{ $item->url }}" class="font-medium text-fg hover:underline">{{ $item->name }}</a>
+                                @php($thumb = $item->getFirstMediaUrl(\App\Models\Stock\StockItem::PHOTO_COLLECTION, 'thumb'))
+                                <div class="flex items-center gap-3">
+                                    @if ($thumb !== '')
+                                        <img src="{{ $thumb }}" alt="Photo de {{ $item->name }}" class="size-10 shrink-0 rounded-control border border-line bg-surface-muted object-cover" loading="lazy">
+                                    @endif
+                                    <a href="{{ $item->url }}" class="font-medium text-fg hover:underline">{{ $item->name }}</a>
+                                </div>
                             </td>
                             <td>{{ optional($item->category)->name ?: '—' }}</td>
                             <td class="tabular-nums">{{ rtrim(rtrim(number_format((float) $item->quantity, 2, ',', ' '), '0'), ',') }} {{ $item->unit }}</td>

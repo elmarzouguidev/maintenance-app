@@ -10,6 +10,7 @@
 @section('content')
     @php
         $qty = fn ($v) => rtrim(rtrim(number_format((float) $v, 2, ',', ' '), '0'), ',');
+        $photos = $item->getMedia(\App\Models\Stock\StockItem::PHOTO_COLLECTION);
     @endphp
 
     <div class="mx-auto w-full max-w-7xl space-y-6">
@@ -35,6 +36,20 @@
 
         <x-admin.detail-page>
             <div class="admin-card p-5 sm:p-6">
+                @if ($photos->isNotEmpty())
+                    <x-admin.detail-section title="Photos" :description="$photos->count().' photo(s)'">
+                        <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                            @foreach ($photos as $photo)
+                                <li class="overflow-hidden rounded-panel border border-line bg-surface-muted">
+                                    <a href="{{ $photo->getFullUrl() }}" target="_blank" rel="noopener" class="block">
+                                        <img src="{{ $photo->getUrl('thumb') }}" alt="{{ $photo->name }}" class="aspect-square w-full object-cover" loading="lazy">
+                                    </a>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </x-admin.detail-section>
+                @endif
+
                 <x-admin.detail-section title="Informations">
                     <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         <x-admin.detail-item label="Référence"><span class="tabular-nums">{{ $item->reference }}</span></x-admin.detail-item>
