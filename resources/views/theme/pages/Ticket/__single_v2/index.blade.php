@@ -29,6 +29,11 @@
                 @can('ticket.edit')
                     <x-admin.button href="{{ $ticket->edit }}" icon="pencil">Modifier</x-admin.button>
                 @endcan
+                @can('ticket.close')
+                    @if (! $ticket->isClosed())
+                        <x-admin.button variant="danger" icon="x-circle" onclick="document.getElementById('close-ticket').showModal()">Clôturer le ticket</x-admin.button>
+                    @endif
+                @endcan
             </x-slot:actions>
         </x-admin.page-header>
 
@@ -67,7 +72,9 @@
                         <x-admin.detail-item label="Client">{{ optional($ticket->client)->entreprise }}</x-admin.detail-item>
                         <x-admin.detail-item label="Technicien">{{ optional($ticket->technicien)->full_name ?: 'Non assigné' }}</x-admin.detail-item>
                         <x-admin.detail-item label="Entrée"><x-admin.date :value="$ticket->created_at" /></x-admin.detail-item>
-                        <x-admin.detail-item label="Temps dans cette étape"><x-tickets.sla :ticket="$ticket" /></x-admin.detail-item>
+                        @if (! $ticket->isClosed())
+                            <x-admin.detail-item label="Temps dans cette étape"><x-tickets.sla :ticket="$ticket" /></x-admin.detail-item>
+                        @endif
                         @if ($ticket->started_at)
                             <x-admin.detail-item label="Début de réparation"><x-admin.date :value="$ticket->started_at" /></x-admin.detail-item>
                         @endif
@@ -111,5 +118,20 @@
                 </x-slot:aside>
             @endif
         </x-admin.detail-page>
+
+        @can('ticket.close')
+            @if (! $ticket->isClosed())
+                <x-admin.modal id="close-ticket" title="Clôturer le ticket ?" :description="'Le ticket '.$ticket->code.' passera au statut « Clôturé » et ne sera plus suivi par les délais SLA. L’historique est conservé.'">
+                    <form id="close-ticket-form" method="POST" action="{{ route('admin:tickets.close', $ticket->uuid) }}" class="grid gap-4">
+                        @csrf
+                        <x-admin.textarea name="reason" label="Motif (facultatif)" rows="2" placeholder="Pourquoi ce ticket est-il clôturé ?" />
+                    </form>
+                    <x-slot:footer>
+                        <x-admin.button variant="secondary" onclick="this.closest('dialog').close()">Annuler</x-admin.button>
+                        <x-admin.button type="submit" form="close-ticket-form" variant="danger" icon="x-circle">Clôturer le ticket</x-admin.button>
+                    </x-slot:footer>
+                </x-admin.modal>
+            @endif
+        @endcan
     </div>
 @endsection

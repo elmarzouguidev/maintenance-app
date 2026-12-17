@@ -85,6 +85,14 @@ class Ticket extends Model implements HasMedia
     protected $appends = ['code'];
     // protected static  $logAttributes = ['etat', 'status'];
 
+    /**
+     * A closed ticket is terminal: the forced-close status leaves the workflow and its SLA.
+     */
+    public function isClosed(): bool
+    {
+        return (int) $this->status === TicketStatus::CLOSED;
+    }
+
     public function statuses()
     {
         return $this->belongsToMany(Status::class, 'ticket_status', 'ticket_id', 'status_id')

@@ -116,7 +116,7 @@
                 <x-admin.table :headers="$headers">
                     @foreach ($tickets as $ticket)
                         @php($sla = \App\Support\TicketSla::current($ticket))
-                        <tr @class(['bg-status-danger-soft' => $sla['overdue']])>
+                        <tr @class(['bg-status-danger-soft' => $sla['overdue'] ?? false])>
                             <td><a href="{{ $ticket->url }}" class="font-medium tabular-nums hover:underline">{{ $ticket->code }}</a></td>
                             <td class="whitespace-normal">{{ optional($ticket->client)->entreprise }}</td>
                             <td class="whitespace-normal">{{ $ticket->article }}</td>

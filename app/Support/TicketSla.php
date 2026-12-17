@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Constants\Status as TicketStatus;
 use App\Models\Ticket;
 use App\Models\Utilities\Status;
 use Carbon\CarbonInterface;
@@ -30,6 +31,10 @@ class TicketSla
         $normalised = [];
 
         foreach ((array) config('ticket-sla.thresholds', []) as $status => $hours) {
+            if ((int) $status === TicketStatus::CLOSED) {
+                continue;
+            }
+
             if (is_numeric($hours) && (int) $hours > 0) {
                 $normalised[(int) $status] = (int) $hours;
             }
@@ -40,6 +45,10 @@ class TicketSla
 
     public static function thresholdFor(int $status): ?int
     {
+        if ($status === TicketStatus::CLOSED) {
+            return null;
+        }
+
         return self::thresholds()[$status] ?? null;
     }
 
@@ -91,12 +100,17 @@ class TicketSla
     }
 
     /**
-     * The ticket's current stage: elapsed minutes, configured threshold and overdue flag.
+     * The ticket's current stage: elapsed minutes, configured threshold and overdue flag, or
+     * null when the ticket is closed (closed tickets have no SLA or aging indicator).
      *
-     * @return array{status: int, started_at: CarbonInterface, elapsed_minutes: int, threshold_hours: ?int, threshold_minutes: ?int, overdue: bool, remaining_minutes: ?int}
+     * @return ?array{status: int, started_at: CarbonInterface, elapsed_minutes: int, threshold_hours: ?int, threshold_minutes: ?int, overdue: bool, remaining_minutes: ?int}
      */
-    public static function current(Ticket $ticket, ?CarbonInterface $now = null): array
+    public static function current(Ticket $ticket, ?CarbonInterface $now = null): ?array
     {
+        if ($ticket->isClosed()) {
+            return null;
+        }
+
         $now ??= Carbon::now();
         $history = self::history($ticket);
         $startedAt = self::startedAt($ticket, $history);
@@ -117,6 +131,10 @@ class TicketSla
 
     public static function elapsedMinutes(Ticket $ticket, ?CarbonInterface $now = null, ?Collection $history = null): int
     {
+        if ($ticket->isClosed()) {
+            return 0;
+        }
+
         $now ??= Carbon::now();
         $startedAt = self::startedAt($ticket, $history);
 
@@ -125,7 +143,9 @@ class TicketSla
 
     public static function isOverdue(Ticket $ticket, ?CarbonInterface $now = null): bool
     {
-        return self::current($ticket, $now)['overdue'];
+        $sla = self::current($ticket, $now);
+
+        return $sla !== null && $sla['overdue'];
     }
 
     /**
@@ -156,21 +176,25 @@ class TicketSla
                 'ticket' => $ticket,
                 'sla' => self::current($ticket, $now),
             ])
-            ->filter(fn (array $item): bool => $item['sla']['overdue'])
-            ->sortByDesc(fn (array $item): int => $item['sla']['elapsed_minutes'])
+            ->filter(fn (array $item): bool => $item['sla']['overdue'] ?? false)
+            ->sortByDesc(fn (array $item): int => $item['sla']['elapsed_minutes'] ?? 0)
             ->pluck('ticket')
             ->values();
     }
 
     /**
      * Time spent in each recorded stage, keyed by ticket_status pivot id: from a row's timestamp
-     * to the next row's, the last row running to $now. The current stage is the final row when
-     * it matches the ticket's status.
+     * to the next row's, the last row running to $now. A closed ticket has no stage aging
+     * indicators, so its history returns none.
      *
      * @return array<int, array{started_at: ?CarbonInterface, ended_at: ?CarbonInterface, minutes: int, current: bool}>
      */
     public static function durations(Ticket $ticket, ?CarbonInterface $now = null): array
     {
+        if ($ticket->isClosed()) {
+            return [];
+        }
+
         $now ??= Carbon::now();
         $rows = self::history($ticket)->values();
         $durations = [];

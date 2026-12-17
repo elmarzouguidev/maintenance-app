@@ -87,6 +87,10 @@ class DiagnostiqueController extends Controller
 
     public function diagnose(Ticket $ticket)
     {
+        if ($ticket->isClosed()) {
+            return redirect($ticket->url)->with('error', 'Ce ticket est clôturé et ne peut plus être modifié.');
+        }
+
         if (auth()->user()->can('diagnostic.confirm')) {
             $ticket->load('estimates:id,uuid,full_number');
         }

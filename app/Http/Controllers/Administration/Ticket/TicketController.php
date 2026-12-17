@@ -283,6 +283,42 @@ class TicketController extends Controller
     }
 
     /**
+     * Force close the ticket: a terminal status with no SLA/aging indicators, recorded in the
+     * status history with who closed it and an optional reason. Requires SuperAdmin or the
+     * ticket.close permission (route + policy).
+     */
+    public function close(Request $request, Ticket $ticket)
+    {
+        $this->authorize('close', $ticket);
+
+        $validated = $request->validate([
+            'reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        if ($ticket->isClosed()) {
+            return redirect($ticket->url)->with('success', 'Ce ticket est déjà clôturé.');
+        }
+
+        $reason = trim((string) ($validated['reason'] ?? ''));
+
+        DB::transaction(function () use ($ticket, $reason): void {
+            $ticket->update(['status' => Status::CLOSED]);
+
+            $ticket->statuses()->attach(
+                Status::CLOSED,
+                [
+                    'user_id' => auth()->id(),
+                    'start_at' => now(),
+                    'description' => __('status.history.'.Status::CLOSED, ['user' => auth()->user()->full_name])
+                        .($reason !== '' ? "\n".$reason : ''),
+                ]
+            );
+        });
+
+        return redirect($ticket->url)->with('success', 'Le ticket a été clôturé.');
+    }
+
+    /**
      * Reassign ticket to a different technician (Super Admin only)
      */
     public function reassign(Request $request, Ticket $ticket)

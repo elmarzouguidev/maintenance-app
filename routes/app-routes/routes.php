@@ -52,6 +52,9 @@ Route::group(['prefix' => 'tickets'], function () {
 
         // Super Admin ticket reassignment
         Route::post('/ticket/reassign/{ticket}', [TicketController::class, 'reassign'])->name('tickets.reassign');
+
+        // Forced close (SuperAdmin or ticket.close permission)
+        Route::post('/ticket/{ticket}/close', [TicketController::class, 'close'])->can('ticket.close')->name('tickets.close');
     });
 
     Route::group(['prefix' => 'diagnose'], function () {

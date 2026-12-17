@@ -13,6 +13,10 @@ class ReparationController extends Controller
     {
         $this->authorize('canRepear', $ticket);
 
+        if ($ticket->isClosed()) {
+            return redirect($ticket->url)->with('error', 'Ce ticket est clôturé et ne peut plus être modifié.');
+        }
+
         if (auth()->user()->worksOnTickets() && $ticket->reparationReports()->count() > 0 && $ticket->reparationReports->close_report) {
             return redirect()->route('admin:tickets.list.old');
         }

@@ -21,6 +21,7 @@ class PermissionSeeder extends Seeder
         ['name' => 'ticket.create', 'guard_name' => 'admin', 'public_name' => 'Créer un ticket'],
         ['name' => 'ticket.edit', 'guard_name' => 'admin', 'public_name' => 'Modifier un ticket'],
         ['name' => 'ticket.delete', 'guard_name' => 'admin', 'public_name' => 'Supprimer un ticket'],
+        ['name' => 'ticket.close', 'guard_name' => 'admin', 'public_name' => 'Clôturer un ticket'],
 
         ['name' => 'client.browse', 'guard_name' => 'admin', 'public_name' => 'Voir la liste des clients'],
         ['name' => 'client.read', 'guard_name' => 'admin', 'public_name' => 'Voir un client'],

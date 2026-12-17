@@ -23,6 +23,7 @@
         Status::PRET_A_ETRE_LIVRE => 'success',
         Status::PRET_A_ETRE_FACTURE => 'success',
         Status::LIVRE => 'neutral',
+        Status::CLOSED => 'neutral',
     ];
     $status = (int) $ticket->status;
     $etat = (int) $ticket->etat;

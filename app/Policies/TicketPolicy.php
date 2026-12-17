@@ -80,7 +80,7 @@ class TicketPolicy
 
     public function canStoreDiagnose(User $user, Ticket $ticket)
     {
-        return $user->writesDiagnosticOf($ticket)
+        return ! $ticket->isClosed() && $user->writesDiagnosticOf($ticket)
             ? Response::allow()
             : Response::deny("désolé vous n'avez pas l'autorisation de diagnostiquer ce ticket .");
     }
@@ -106,6 +106,13 @@ class TicketPolicy
         return $user->repairs($ticket) && $ticket->status == Status::EN_COURS_DE_REPARATION
             ? Response::allow()
             : Response::deny("désolé vous n'avez pas l'autorisation de Réparer  ce ticket .");
+    }
+
+    public function close(User $user, Ticket $ticket)
+    {
+        return $user->checkPermissionTo('ticket.close')
+            ? Response::allow()
+            : Response::deny("désolé vous n'avez pas l'autorisation de clôturer ce ticket .");
     }
 
     public function canReassign(User $user, Ticket $ticket)
