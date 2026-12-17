@@ -38,15 +38,20 @@
             <div class="admin-card p-5 sm:p-6">
                 @if ($photos->isNotEmpty())
                     <x-admin.detail-section title="Photos" :description="$photos->count().' photo(s)'">
-                        <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                            @foreach ($photos as $photo)
-                                <li class="overflow-hidden rounded-panel border border-line bg-surface-muted">
-                                    <a href="{{ $photo->getFullUrl() }}" target="_blank" rel="noopener" class="block">
-                                        <img src="{{ $photo->getUrl('thumb') }}" alt="{{ $photo->name }}" class="aspect-square w-full object-cover" loading="lazy">
-                                    </a>
-                                </li>
-                            @endforeach
-                        </ul>
+                        <x-stock.photo-gallery :photos="$photos">
+                            <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                                @foreach ($photos as $index => $photo)
+                                    <li class="overflow-hidden rounded-panel border border-line bg-surface-muted">
+                                        <a href="{{ $photo->getFullUrl() }}" target="_blank" rel="noopener"
+                                            x-on:click.prevent="open({{ $index }})"
+                                            aria-label="Ouvrir la photo {{ $loop->iteration }} sur {{ $loop->count }} : {{ $photo->name }}"
+                                            class="group block focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
+                                            <img src="{{ $photo->getUrl('thumb') }}" alt="{{ $photo->name }}" class="aspect-square w-full object-cover transition-opacity duration-150 group-hover:opacity-90" loading="lazy">
+                                        </a>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </x-stock.photo-gallery>
                     </x-admin.detail-section>
                 @endif
 

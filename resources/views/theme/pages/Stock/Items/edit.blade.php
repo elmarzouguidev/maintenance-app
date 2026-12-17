@@ -55,23 +55,28 @@
             </div>
 
             @if ($photos->isNotEmpty())
-                <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    @foreach ($photos as $photo)
-                        <li class="admin-card overflow-hidden">
-                            <a href="{{ $photo->getFullUrl() }}" target="_blank" rel="noopener" class="block">
-                                <img src="{{ $photo->getUrl('thumb') }}" alt="{{ $photo->name }}" class="aspect-video w-full object-cover" loading="lazy">
-                            </a>
-                            <div class="flex items-start justify-between gap-3 p-4">
-                                <div class="min-w-0">
-                                    <p class="truncate text-small font-medium text-fg">{{ $photo->name }}</p>
-                                    <p class="text-caption text-fg-muted">{{ $photo->human_readable_size }}</p>
+                <x-stock.photo-gallery :photos="$photos">
+                    <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        @foreach ($photos as $index => $photo)
+                            <li class="admin-card overflow-hidden">
+                                <a href="{{ $photo->getFullUrl() }}" target="_blank" rel="noopener"
+                                    x-on:click.prevent="open({{ $index }})"
+                                    aria-label="Ouvrir la photo {{ $loop->iteration }} sur {{ $loop->count }} : {{ $photo->name }}"
+                                    class="group block focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
+                                    <img src="{{ $photo->getUrl('thumb') }}" alt="{{ $photo->name }}" class="aspect-video w-full object-cover transition-opacity duration-150 group-hover:opacity-90" loading="lazy">
+                                </a>
+                                <div class="flex items-start justify-between gap-3 p-4">
+                                    <div class="min-w-0">
+                                        <p class="truncate text-small font-medium text-fg">{{ $photo->name }}</p>
+                                        <p class="text-caption text-fg-muted">{{ $photo->human_readable_size }}</p>
+                                    </div>
+                                    <x-admin.delete-action :action="route('admin:stock:items.photos.destroy', ['item' => $item->uuid, 'photo' => $photo->id])"
+                                        :confirm="'Supprimer la photo '.$photo->name.' ?'" />
                                 </div>
-                                <x-admin.delete-action :action="route('admin:stock:items.photos.destroy', ['item' => $item->uuid, 'photo' => $photo->id])"
-                                    :confirm="'Supprimer la photo '.$photo->name.' ?'" />
-                            </div>
-                        </li>
-                    @endforeach
-                </ul>
+                            </li>
+                        @endforeach
+                    </ul>
+                </x-stock.photo-gallery>
             @endif
         </section>
     </div>

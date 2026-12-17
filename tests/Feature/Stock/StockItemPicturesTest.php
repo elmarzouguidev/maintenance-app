@@ -74,6 +74,44 @@ it('stores the uploaded pictures with a new stock item and shows them', function
         ->assertSee($thumb, false);
 });
 
+it('wires the photo gallery lightbox on the item and edit pages', function () {
+    $item = StockItem::factory()->create();
+    foreach (['face.jpg', 'dos.jpg'] as $name) {
+        $item->addMedia(UploadedFile::fake()->image($name, 300, 300))
+            ->toMediaCollection(StockItem::PHOTO_COLLECTION);
+    }
+
+    $photos = $item->getMedia(StockItem::PHOTO_COLLECTION);
+
+    foreach ([$item->url, $item->edit_url] as $url) {
+        $this->get($url)
+            ->assertOk()
+            ->assertSee('data-stock-photo-gallery', false)
+            ->assertSee('x-ref="lightbox"', false)
+            ->assertSee('x-on:click.prevent="open(0)"', false)
+            ->assertSee('x-on:click.prevent="open(1)"', false)
+            ->assertSee('aria-label="Photo précédente"', false)
+            ->assertSee('aria-label="Photo suivante"', false)
+            ->assertSee('aria-label="Fermer la galerie"', false)
+            ->assertSee('Miniatures des photos', false)
+            ->assertSee('x-on:keydown.arrow-left.prevent="previous()"', false)
+            ->assertSee($photos[0]->getFullUrl(), false)
+            ->assertSee($photos[1]->getFullUrl(), false);
+    }
+});
+
+it('does not render the gallery viewer when an item has no photos', function () {
+    $item = StockItem::factory()->create();
+
+    $this->get($item->url)
+        ->assertOk()
+        ->assertDontSee('data-stock-photo-gallery', false);
+
+    $this->get($item->edit_url)
+        ->assertOk()
+        ->assertDontSee('data-stock-photo-gallery', false);
+});
+
 it('rejects non-image photos on stock item creation', function () {
     $this->post(route('admin:stock:items.store'), [
         'name' => 'Document',

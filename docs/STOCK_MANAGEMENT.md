@@ -33,7 +33,9 @@ Purchase (BCommand) -> Receive -> Store -> Reserve (ticket) -> Consume (repair) 
 - Optional **opening balance** when creating an item, recorded as an `initial` movement.
 - Optional **photos** on create/edit: up to 5 images per upload (JPG, PNG or WebP, 5 Mo max),
   stored in the Media Library (`stock-item-photos`) with a generated `thumb` conversion; the
-  list shows the first thumbnail, the item page a gallery, and the edit page removes photos.
+  list shows the first thumbnail, the item and edit pages open a **gallery lightbox**
+  (previous/next, keyboard arrows, thumbnail strip, touch swipe, original link) and the edit
+  page removes photos.
 - The counters `quantity` and `reserved_quantity` are **never** editable from a form. They change
   only through movements.
 
