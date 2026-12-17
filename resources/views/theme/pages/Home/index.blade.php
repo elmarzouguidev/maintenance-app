@@ -66,11 +66,40 @@
         <x-admin.stats-grid>
             <x-admin.stats-card title="Nouveaux tickets" :value="$ticketsLast" icon="inbox" variant="warning" href="{{ route('admin:tickets.list') }}" />
             <x-admin.stats-card title="Prêts à livrer" :value="$ticketsPret" icon="truck" variant="success" href="{{ route('admin:tickets.livrable') }}" />
+            @if ($overdueCount > 0)
+                <x-admin.stats-card title="Tickets en retard" :value="$overdueCount" icon="clock" variant="danger" href="{{ route('admin:home').'#dashboard-overdue' }}" />
+            @else
+                <x-admin.stats-card title="Tickets en retard" :value="$overdueCount" icon="clock" variant="neutral" />
+            @endif
             @if ($isManager)
                 <x-admin.stats-card title="Tickets à facturer" :value="$tickets" icon="banknotes" variant="info" href="{{ route('admin:tickets.invoiceable') }}" />
                 <x-admin.stats-card title="Tickets au total" :value="$ticketsCount" icon="list" variant="neutral" href="{{ route('admin:tickets.list.old') }}" />
             @endif
         </x-admin.stats-grid>
+
+        @if ($overdueCount > 0)
+            <section id="dashboard-overdue" aria-labelledby="dashboard-overdue-title" class="space-y-4">
+                <div class="flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 id="dashboard-overdue-title" class="admin-section-title">Tickets en retard</h2>
+                    <p class="text-small text-fg-muted"><span class="tabular-nums">{{ $overdueCount }}</span> {{ $overdueCount > 1 ? 'tickets dépassent leur délai' : 'ticket dépasse son délai' }}</p>
+                </div>
+                <x-admin.table :headers="['Ticket', 'Client', 'Statut', 'Délai', '']">
+                    @foreach ($overdueHighlight as $overdueTicket)
+                        @php($overdueSla = \App\Support\TicketSla::current($overdueTicket))
+                        <tr class="bg-status-danger-soft">
+                            <td><a href="{{ $overdueTicket->url }}" class="font-medium tabular-nums hover:underline">{{ $overdueTicket->code }}</a></td>
+                            <td class="whitespace-normal">{{ optional($overdueTicket->client)->entreprise }}</td>
+                            <td><x-tickets.status-badge :ticket="$overdueTicket" /></td>
+                            <td><x-tickets.sla :sla="$overdueSla" compact /></td>
+                            <td class="text-end"><x-admin.icon-button icon="eye" :label="'Voir le ticket '.$overdueTicket->code" href="{{ $overdueTicket->url }}" size="sm" /></td>
+                        </tr>
+                    @endforeach
+                </x-admin.table>
+                @if ($overdueCount > $overdueHighlight->count())
+                    <p class="text-caption text-fg-muted">Les {{ $overdueHighlight->count() }} tickets les plus en retard sont affichés.</p>
+                @endif
+            </section>
+        @endif
 
         @if ($isManager)
             <div class="grid gap-6 xl:grid-cols-2">

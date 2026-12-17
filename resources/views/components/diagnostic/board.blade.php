@@ -7,7 +7,7 @@
 @props(['steps', 'step', 'tickets', 'technician' => null, 'filtered' => false])
 
 @php
-    $headers = array_merge(['Ticket', 'Appareil'], $technician ? ['Technicien'] : [], ['Entrée', '']);
+    $headers = array_merge(['Ticket', 'Appareil'], $technician ? ['Technicien'] : [], ['Entrée', 'Délai', '']);
     $total = $tickets->total();
 @endphp
 
@@ -33,8 +33,11 @@
         @else
             <x-admin.table :headers="$headers">
                 @foreach ($tickets as $ticket)
-                    @php($url = $ticket->{$step['url']})
-                    <tr>
+                    @php
+                        $url = $ticket->{$step['url']};
+                        $sla = \App\Support\TicketSla::current($ticket);
+                    @endphp
+                    <tr @class(['bg-status-danger-soft' => $sla['overdue']])>
                         <td><a href="{{ $url }}" class="font-medium tabular-nums hover:underline">{{ $ticket->code }}</a></td>
                         <td class="whitespace-normal">
                             <span class="block font-medium text-fg">{{ $ticket->article }}</span>
@@ -44,6 +47,7 @@
                             <td>{{ $technician === 'me' && $ticket->user_id === auth()->id() ? 'Moi' : optional($ticket->technicien)->full_name }}</td>
                         @endif
                         <td><x-admin.date :value="$ticket->created_at" /></td>
+                        <td><x-tickets.sla :sla="$sla" compact /></td>
                         <td class="text-end">
                             @if ($step['action'])
                                 <x-admin.button href="{{ $url }}" size="sm" variant="secondary">{{ $step['action'] }}</x-admin.button>

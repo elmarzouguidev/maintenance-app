@@ -65,6 +65,7 @@
                         <dl class="space-y-3">
                             <x-admin.detail-item label="Numéro"><span class="tabular-nums">{{ $ticket->code }}</span></x-admin.detail-item>
                             <x-admin.detail-item label="Technicien">{{ optional($ticket->technicien)->full_name ?: 'Non assigné' }}</x-admin.detail-item>
+                            <x-admin.detail-item label="Temps dans cette étape"><x-tickets.sla :ticket="$ticket" /></x-admin.detail-item>
                         </dl>
                     </div>
                 </section>

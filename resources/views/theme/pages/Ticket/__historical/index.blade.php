@@ -8,7 +8,10 @@
 @section('title', 'Historique du ticket '.$ticket->code)
 
 @section('content')
-    @php($authors = \App\Models\User::query()->whereIn('id', $ticket->statuses->pluck('pivot.user_id')->filter()->unique())->get(['id', 'nom', 'prenom'])->keyBy('id'))
+    @php
+        $authors = \App\Models\User::query()->whereIn('id', $ticket->statuses->pluck('pivot.user_id')->filter()->unique())->get(['id', 'nom', 'prenom'])->keyBy('id');
+        $durations = $durations ?? \App\Support\TicketSla::durations($ticket);
+    @endphp
 
     <div class="mx-auto w-full max-w-3xl space-y-6">
         <x-admin.page-header :title="'Historique du ticket '.$ticket->code" :description="$ticket->article.' · '.optional($ticket->client)->entreprise"
@@ -24,11 +27,18 @@
                 @else
                     <ol class="divide-y divide-line">
                         @foreach ($ticket->statuses as $status)
+                            @php($duration = $durations[$status->pivot->id] ?? null)
                             <li class="space-y-1 py-3">
                                 <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                                     <span class="font-medium text-fg">{{ $status->name }}</span>
                                     <span class="text-caption text-fg-muted"><x-admin.date :value="$status->pivot->start_at ?? $status->pivot->created_at" time /></span>
                                 </div>
+                                @if ($duration)
+                                    <p class="text-caption text-fg-muted">
+                                        Durée : <span class="tabular-nums">{{ \App\Support\UiKit\Format::duration($duration['minutes']) }}</span>
+                                        @if ($duration['current']) · en cours @endif
+                                    </p>
+                                @endif
                                 @if ($status->pivot->user_id && isset($authors[$status->pivot->user_id]))
                                     <p class="text-caption text-fg-muted">Par {{ $authors[$status->pivot->user_id]->full_name }}</p>
                                 @endif

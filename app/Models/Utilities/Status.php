@@ -37,7 +37,7 @@ class Status extends Model
     public function tickets()
     {
         return $this->belongsToMany(Ticket::class, 'ticket_status', 'status_id', 'ticket_id')
-            ->withPivot(['description', 'start_at', 'end_at', 'ticket_stop'])
+            ->withPivot(['id', 'description', 'start_at', 'end_at', 'ticket_stop'])
             ->withTimestamps();
     }
 

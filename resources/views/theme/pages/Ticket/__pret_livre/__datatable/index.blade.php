@@ -95,9 +95,10 @@
                     @endif
                 </div>
             @else
-                <x-admin.table :headers="['Ticket', 'Appareil', 'Technicien', 'Entrée', '']">
+                <x-admin.table :headers="['Ticket', 'Appareil', 'Technicien', 'Entrée', 'Délai', '']">
                     @foreach ($tickets as $ticket)
-                        <tr>
+                        @php($sla = \App\Support\TicketSla::current($ticket))
+                        <tr @class(['bg-status-danger-soft' => $sla['overdue']])>
                             <td><a href="{{ $ticket->url }}" class="font-medium tabular-nums hover:underline">{{ $ticket->code }}</a></td>
                             <td class="whitespace-normal">
                                 <span class="block font-medium text-fg">{{ $ticket->article }}</span>
@@ -105,6 +106,7 @@
                             </td>
                             <td>{{ optional($ticket->technicien)->full_name }}</td>
                             <td><x-admin.date :value="$ticket->created_at" /></td>
+                            <td><x-tickets.sla :sla="$sla" compact /></td>
                             <td class="text-end">
                                 <div class="flex items-center justify-end gap-2">
                                     @if ($ticket->delivery_count)

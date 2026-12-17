@@ -67,6 +67,7 @@
                         <x-admin.detail-item label="Client">{{ optional($ticket->client)->entreprise }}</x-admin.detail-item>
                         <x-admin.detail-item label="Technicien">{{ optional($ticket->technicien)->full_name ?: 'Non assigné' }}</x-admin.detail-item>
                         <x-admin.detail-item label="Entrée"><x-admin.date :value="$ticket->created_at" /></x-admin.detail-item>
+                        <x-admin.detail-item label="Temps dans cette étape"><x-tickets.sla :ticket="$ticket" /></x-admin.detail-item>
                         @if ($ticket->started_at)
                             <x-admin.detail-item label="Début de réparation"><x-admin.date :value="$ticket->started_at" /></x-admin.detail-item>
                         @endif

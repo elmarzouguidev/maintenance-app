@@ -37,7 +37,7 @@
         $listUrl = route($allTickets ? 'admin:tickets.list.old' : 'admin:tickets.list');
         $statusOptions = collect(\App\Constants\Status::TICKET_STATUS)->values()->mapWithKeys(fn ($status) => [$status => __('status.statuses.'.$status)])->all();
         $etatOptions = [\App\Constants\Etat::REPARABLE => __('etat.etats.'.\App\Constants\Etat::REPARABLE), \App\Constants\Etat::NON_REPARABLE => __('etat.etats.'.\App\Constants\Etat::NON_REPARABLE)];
-        $headers = array_merge(['Ticket', 'Client', 'Article', 'Entrée', 'Statut', 'Technicien'], $isTechnician ? ['Diagnostic'] : [], ['']);
+        $headers = array_merge(['Ticket', 'Client', 'Article', 'Entrée', 'Statut', 'Délai', 'Technicien'], $isTechnician ? ['Diagnostic'] : [], ['']);
     @endphp
 
     <div class="space-y-6">
@@ -115,12 +115,14 @@
             @else
                 <x-admin.table :headers="$headers">
                     @foreach ($tickets as $ticket)
-                        <tr>
+                        @php($sla = \App\Support\TicketSla::current($ticket))
+                        <tr @class(['bg-status-danger-soft' => $sla['overdue']])>
                             <td><a href="{{ $ticket->url }}" class="font-medium tabular-nums hover:underline">{{ $ticket->code }}</a></td>
                             <td class="whitespace-normal">{{ optional($ticket->client)->entreprise }}</td>
                             <td class="whitespace-normal">{{ $ticket->article }}</td>
                             <td><x-admin.date :value="$ticket->created_at" /></td>
                             <td><x-tickets.status-badge :ticket="$ticket" /></td>
+                            <td><x-tickets.sla :sla="$sla" compact /></td>
                             <td>{{ optional($ticket->technicien)->full_name }}</td>
                             @if ($isTechnician)
                                 <td>

@@ -73,7 +73,11 @@ class DiagnostiqueController extends Controller
 
         return view($view, [...$data, ...$board, 'tickets' => $tickets
             ->where('status', $step['status'])
-            ->with('client:id,entreprise', 'technicien:id,nom,prenom')
+            ->with([
+                'client:id,entreprise',
+                'technicien:id,nom,prenom',
+                'statuses' => fn ($statuses) => $statuses->orderByPivot('id'),
+            ])
             ->orderBy('created_at', $direction)
             ->orderBy('id', $direction)
             ->paginate(DiagnosticBoard::TICKETS_PER_PAGE)

@@ -88,7 +88,7 @@ class Ticket extends Model implements HasMedia
     public function statuses()
     {
         return $this->belongsToMany(Status::class, 'ticket_status', 'ticket_id', 'status_id')
-            ->withPivot(['description', 'start_at', 'end_at', 'ticket_stop', 'user_id', 'ticket_id'])
+            ->withPivot(['id', 'description', 'start_at', 'end_at', 'ticket_stop', 'user_id', 'ticket_id'])
             ->withTimestamps();
     }
 

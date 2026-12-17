@@ -16,6 +16,7 @@ use App\Repositories\Client\ClientInterface;
 use App\Repositories\Ticket\TicketInterface;
 use App\Settings\TicketSettings;
 use App\Support\ListSearch;
+use App\Support\TicketSla;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -51,7 +52,11 @@ class TicketController extends Controller
                 AllowedFilter::scope('GetRetour', 'filters_retour'),
                 AllowedFilter::scope('GetPeriod', 'filters_periods'),
             )
-            ->with(['client:id,uuid,entreprise', 'technicien:id,nom,prenom'])
+            ->with([
+                'client:id,uuid,entreprise',
+                'technicien:id,nom,prenom',
+                'statuses' => fn ($statuses) => $statuses->orderByPivot('id'),
+            ])
             ->withCount('technicien')
             ->latest()
             ->paginate(self::TICKETS_PER_PAGE)
@@ -81,7 +86,11 @@ class TicketController extends Controller
                 AllowedFilter::scope('GetRetour', 'filters_retour'),
                 AllowedFilter::scope('GetPeriod', 'filters_periods'),
             )
-            ->with(['client:id,uuid,entreprise', 'technicien:id,nom,prenom'])
+            ->with([
+                'client:id,uuid,entreprise',
+                'technicien:id,nom,prenom',
+                'statuses' => fn ($statuses) => $statuses->orderByPivot('id'),
+            ])
             ->withCount('technicien')
             ->latest()
             ->paginate(self::TICKETS_PER_PAGE)
@@ -390,9 +399,10 @@ class TicketController extends Controller
 
     public function historical(Ticket $ticket)
     {
-        $ticket->load(['client:id,entreprise', 'statuses' => fn ($statuses) => $statuses->orderByPivot('created_at')]);
+        $ticket->load(['client:id,entreprise', 'statuses' => fn ($statuses) => $statuses->orderByPivot('id')]);
+        $durations = TicketSla::durations($ticket);
 
-        return view('theme.pages.Ticket.__historical.index', compact('ticket'));
+        return view('theme.pages.Ticket.__historical.index', compact('ticket', 'durations'));
     }
 
     public function ticketSettings(TicketSettings $setting, Request $request)

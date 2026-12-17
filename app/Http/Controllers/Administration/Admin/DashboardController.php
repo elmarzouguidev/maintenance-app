@@ -17,6 +17,7 @@ use App\Models\Utilities\Delivery;
 use App\Repositories\Client\ClientInterface;
 use App\Support\DeliveryBoard;
 use App\Support\TicketBoard;
+use App\Support\TicketSla;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -146,6 +147,10 @@ class DashboardController extends Controller
 
         [$topFrom, $topTo, $topClients] = $this->topClients();
 
+        $overdueTickets = TicketSla::overdueTickets();
+        $overdueCount = $overdueTickets->count();
+        $overdueHighlight = $overdueTickets->take(8)->values();
+
         return view(
             'theme.pages.Home.index',
             compact(
@@ -153,6 +158,8 @@ class DashboardController extends Controller
                 'ticketsCount',
                 'ticketsLast',
                 'ticketsPret',
+                'overdueCount',
+                'overdueHighlight',
                 'latest',
                 'chiffreAff',
                 'chiffreAffTTC',
@@ -288,7 +295,11 @@ class DashboardController extends Controller
         return view('theme.pages.Ticket.__pret_livre.__datatable.index', [...$board,
             'tickets' => $tickets
                 ->where('status', $board['step']['status'])
-                ->with(['client:id,entreprise', 'technicien:id,nom,prenom'])
+                ->with([
+                    'client:id,entreprise',
+                    'technicien:id,nom,prenom',
+                    'statuses' => fn ($statuses) => $statuses->orderByPivot('id'),
+                ])
                 ->withCount('delivery')
                 ->latest()
                 ->orderByDesc('id')
