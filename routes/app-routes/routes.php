@@ -147,9 +147,13 @@ Route::group(['prefix' => 'profile'], function () {
 });
 
 Route::group(['prefix' => 'warranties'], function () {
-    Route::get('/', [WarrantyController::class, 'index'])->name('warranty.index');
-    Route::get('/export/{format}', [WarrantyController::class, 'export'])->whereIn('format', ['xlsx', 'pdf'])->name('warranty.export');
+    Route::get('/', [WarrantyController::class, 'index'])->can('warranty.browse')->name('warranty.index');
+    Route::get('/export/{format}', [WarrantyController::class, 'export'])->whereIn('format', ['xlsx', 'pdf'])->can('warranty.browse')->name('warranty.export');
 
-    Route::get('/create', [WarrantyController::class, 'create'])->name('warranty.create');
-    Route::post('/create', [WarrantyController::class, 'store'])->name('warranty.store');
+    Route::get('/create', [WarrantyController::class, 'create'])->can('warranty.create')->name('warranty.create');
+    Route::post('/create', [WarrantyController::class, 'store'])->can('warranty.create')->name('warranty.store');
+
+    Route::get('/{warranty}/edit', [WarrantyController::class, 'edit'])->can('warranty.edit')->name('warranty.edit');
+    Route::put('/{warranty}', [WarrantyController::class, 'update'])->can('warranty.edit')->name('warranty.update');
+    Route::delete('/{warranty}', [WarrantyController::class, 'destroy'])->can('warranty.delete')->name('warranty.destroy');
 });

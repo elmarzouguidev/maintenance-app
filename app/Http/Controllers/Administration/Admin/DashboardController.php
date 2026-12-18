@@ -14,6 +14,7 @@ use App\Models\Finance\Invoice;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Models\Utilities\Delivery;
+use App\Models\Utilities\Warranty;
 use App\Repositories\Client\ClientInterface;
 use App\Support\DeliveryBoard;
 use App\Support\TicketBoard;
@@ -151,6 +152,16 @@ class DashboardController extends Controller
         $overdueCount = $overdueTickets->count();
         $overdueHighlight = $overdueTickets->take(8)->values();
 
+        $canBrowseWarranties = auth()->user()->can('warranty.browse');
+        $warrantyAlertsCount = $canBrowseWarranties ? Warranty::query()->needingAttention()->count() : 0;
+        $warrantyAlerts = $warrantyAlertsCount > 0
+            ? Warranty::query()->needingAttention()
+                ->with(['ticket:id,uuid,code,status', 'ticket.invoices:id,uuid,full_number'])
+                ->orderBy('end_at')
+                ->limit(8)
+                ->get()
+            : collect();
+
         return view(
             'theme.pages.Home.index',
             compact(
@@ -160,6 +171,8 @@ class DashboardController extends Controller
                 'ticketsPret',
                 'overdueCount',
                 'overdueHighlight',
+                'warrantyAlertsCount',
+                'warrantyAlerts',
                 'latest',
                 'chiffreAff',
                 'chiffreAffTTC',

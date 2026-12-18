@@ -75,6 +75,9 @@
                 <x-admin.stats-card title="Tickets à facturer" :value="$tickets" icon="banknotes" variant="info" href="{{ route('admin:tickets.invoiceable') }}" />
                 <x-admin.stats-card title="Tickets au total" :value="$ticketsCount" icon="list" variant="neutral" href="{{ route('admin:tickets.list.old') }}" />
             @endif
+            @if ($warrantyAlertsCount > 0)
+                <x-admin.stats-card title="Garanties à échéance" :value="$warrantyAlertsCount" icon="shield" variant="warning" href="{{ route('admin:home').'#dashboard-warranties' }}" />
+            @endif
         </x-admin.stats-grid>
 
         @if ($overdueCount > 0)
@@ -97,6 +100,62 @@
                 </x-admin.table>
                 @if ($overdueCount > $overdueHighlight->count())
                     <p class="text-caption text-fg-muted">Les {{ $overdueHighlight->count() }} tickets les plus en retard sont affichés.</p>
+                @endif
+            </section>
+        @endif
+
+        @if ($warrantyAlertsCount > 0)
+            @php($warrantyAlertDays = \App\Models\Utilities\Warranty::EXPIRY_ALERT_DAYS)
+            <section id="dashboard-warranties" aria-labelledby="dashboard-warranties-title" class="space-y-4">
+                <div class="flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 id="dashboard-warranties-title" class="admin-section-title">Garanties à échéance</h2>
+                    <p class="text-small text-fg-muted"><span class="tabular-nums">{{ $warrantyAlertsCount }}</span> {{ $warrantyAlertsCount > 1 ? 'garanties actives arrivent à échéance dans les '.$warrantyAlertDays.' jours ou sont expirées' : 'garantie active arrive à échéance dans les '.$warrantyAlertDays.' jours ou est expirée' }}</p>
+                </div>
+                <x-admin.table :headers="['Ticket', 'Fin', 'État', 'Facture', '']">
+                    @foreach ($warrantyAlerts as $warranty)
+                        @php($state = $warranty->state())
+                        @php($invoices = $warranty->ticket?->invoices ?? collect())
+                        <tr @class([
+                            'bg-status-warning-soft' => $state === \App\Constants\WarrantyState::ExpiringSoon,
+                            'bg-status-danger-soft' => $state === \App\Constants\WarrantyState::Expired,
+                        ])>
+                            <td>
+                                @if ($warranty->ticket)
+                                    <a href="{{ $warranty->ticket->url }}" class="font-medium tabular-nums hover:underline">{{ $warranty->ticket->code }}</a>
+                                @else
+                                    <span class="text-fg-muted">—</span>
+                                @endif
+                            </td>
+                            <td><x-admin.date :value="$warranty->end_at" /></td>
+                            <td>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <x-admin.status-badge :status="$state" />
+                                    @if ($state === \App\Constants\WarrantyState::ExpiringSoon)
+                                        <span class="text-caption tabular-nums text-fg-muted">{{ max(0, $warranty->daysRemaining()) }} j</span>
+                                    @endif
+                                </div>
+                            </td>
+                            <td>
+                                @if ($invoices->isEmpty())
+                                    <span class="text-fg-muted">—</span>
+                                @else
+                                    <div class="flex flex-wrap gap-x-3 gap-y-1">
+                                        @foreach ($invoices as $invoice)
+                                            <a href="{{ $invoice->url }}" class="text-small font-medium text-accent hover:underline">{{ $invoice->full_number }}</a>
+                                        @endforeach
+                                    </div>
+                                @endif
+                            </td>
+                            <td class="text-end">
+                                @if ($warranty->ticket)
+                                    <x-admin.icon-button icon="eye" :label="'Voir le ticket '.$warranty->ticket->code" href="{{ $warranty->ticket->url }}" size="sm" />
+                                @endif
+                            </td>
+                        </tr>
+                    @endforeach
+                </x-admin.table>
+                @if ($warrantyAlertsCount > $warrantyAlerts->count())
+                    <p class="text-caption text-fg-muted">Les {{ $warrantyAlerts->count() }} garanties les plus proches de l’échéance sont affichées.</p>
                 @endif
             </section>
         @endif
