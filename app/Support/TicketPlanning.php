@@ -73,9 +73,8 @@ class TicketPlanning
             : Ticket::query()
                 ->whereIn('user_id', $technicianIds)
                 ->whereIn('status', self::ACTIVE_STATUSES)
-                ->with(['client:id,entreprise'])
                 ->orderBy('id')
-                ->get(['id', 'uuid', 'code', 'client_id', 'user_id', 'status', 'created_at', 'updated_at']);
+                ->get(['id', 'uuid', 'code', 'client_id', 'user_id', 'status', 'created_at']);
 
         $overdueByTechnician = self::overdueCountsByTechnician($overviewTickets, $thresholds, $now);
         $ticketsByTechnician = $overviewTickets->groupBy('user_id');
@@ -134,6 +133,13 @@ class TicketPlanning
         }
 
         $tickets = self::paginateTickets($technicianIds, $selectedTechnician, $now, $page);
+        $suggestions = self::suggestions($rows, $ticketsByTechnician, $thresholds);
+
+        if ($suggestions !== []) {
+            $overviewTickets
+                ->whereIn('id', collect($suggestions)->pluck('ticket.id')->all())
+                ->load('client:id,entreprise');
+        }
 
         return [
             'technicians' => $rows,
@@ -143,7 +149,7 @@ class TicketPlanning
                 'overdue_count' => $totalOverdue,
                 'charge_minutes' => $totalCharge,
             ],
-            'suggestions' => self::suggestions($rows, $ticketsByTechnician, $thresholds),
+            'suggestions' => $suggestions,
             'tickets' => $tickets,
             'groups' => self::groupsForPage($rows, $tickets->items()),
             'selected_technician' => $selectedTechnician,
