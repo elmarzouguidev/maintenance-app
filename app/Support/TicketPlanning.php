@@ -6,17 +6,23 @@ use App\Constants\Status;
 use App\Models\Ticket;
 use App\Models\User;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Technician planning: open assigned tickets grouped by active technician, with the repair time
- * recorded in the status history, the expected delivery date (the SLA deadline of the current
- * stage from config/ticket-sla.php), each technician's charge (the sum of those stage
- * thresholds) and suggested transfers that reduce the spread between the busiest and the
- * least-loaded technician.
+ * Technician planning: active technicians with their open assigned tickets. The overview
+ * (counts, charge, overdue counts and balancing suggestions) reads only the ticket rows and a
+ * light projection of the status history; the ticket board itself is paginated and loads the
+ * full status history only for the tickets on the current page (repair time and expected
+ * delivery date).
  */
 class TicketPlanning
 {
+    public const TICKETS_PER_PAGE = 12;
+
     /**
      * Statuses that still occupy a technician: delivered (LIVRE), returned (RETOUR_*) and
      * closed tickets are left out of the planning.
@@ -37,14 +43,18 @@ class TicketPlanning
 
     /**
      * @return array{
-     *     technicians: list<array{user: User, tickets: list<array{ticket: Ticket, repair_minutes: int, workload_minutes: int, expected_delivery_at: ?CarbonInterface, overdue: bool}>, count: int, overdue_count: int, charge_minutes: int, repair_minutes: int, load: string, load_label: string}>,
-     *     summary: array{tickets_count: int, technicians_count: int, overdue_count: int, charge_minutes: int, repair_minutes: int},
-     *     suggestions: list<array{ticket: Ticket, from: User, to: User, ticket_minutes: int, from_before: int, to_before: int, from_after: int, to_after: int}>
+     *     technicians: list<array{user: User, count: int, overdue_count: int, charge_minutes: int, load: string, load_label: string}>,
+     *     summary: array{tickets_count: int, technicians_count: int, overdue_count: int, charge_minutes: int},
+     *     suggestions: list<array{ticket: Ticket, from: User, to: User, ticket_minutes: int, from_before: int, to_before: int, from_after: int, to_after: int}>,
+     *     tickets: LengthAwarePaginator<int, array{ticket: Ticket, repair_minutes: int, workload_minutes: int, expected_delivery_at: ?CarbonInterface, overdue: bool}>,
+     *     groups: list<array{user: User, count: int, overdue_count: int, charge_minutes: int, load: string, load_label: string, tickets: list<array{ticket: Ticket, repair_minutes: int, workload_minutes: int, expected_delivery_at: ?CarbonInterface, overdue: bool}>}>,
+     *     selected_technician: ?User
      * }
      */
-    public static function make(?CarbonInterface $now = null): array
+    public static function make(?CarbonInterface $now = null, ?int $technicianId = null, int $page = 1): array
     {
         $now ??= Carbon::now();
+        $page = max(1, $page);
 
         $technicians = User::permission('ticket.work')
             ->where('active', true)
@@ -52,59 +62,52 @@ class TicketPlanning
             ->orderBy('prenom')
             ->get(['id', 'nom', 'prenom']);
 
-        $tickets = Ticket::query()
-            ->whereNotNull('user_id')
-            ->whereIn('status', self::ACTIVE_STATUSES)
-            ->with([
-                'client:id,entreprise',
-                'technicien:id,nom,prenom',
-                'statuses' => fn ($statuses) => $statuses->orderByPivot('id'),
-            ])
-            ->orderBy('id')
-            ->get();
+        $selectedTechnician = $technicianId !== null
+            ? $technicians->firstWhere('id', $technicianId)
+            : null;
+        $technicianIds = $technicians->pluck('id')->all();
+        $thresholds = TicketSla::thresholds();
 
-        $plansByTechnician = [];
+        $overviewTickets = $technicianIds === []
+            ? collect()
+            : Ticket::query()
+                ->whereIn('user_id', $technicianIds)
+                ->whereIn('status', self::ACTIVE_STATUSES)
+                ->with(['client:id,entreprise'])
+                ->orderBy('id')
+                ->get(['id', 'uuid', 'code', 'client_id', 'user_id', 'status', 'created_at', 'updated_at']);
 
-        foreach ($tickets as $ticket) {
-            $plansByTechnician[$ticket->user_id][] = self::planTicket($ticket, $now);
-        }
+        $overdueByTechnician = self::overdueCountsByTechnician($overviewTickets, $thresholds, $now);
+        $ticketsByTechnician = $overviewTickets->groupBy('user_id');
 
         $rows = [];
         $totalTickets = 0;
         $totalOverdue = 0;
         $totalCharge = 0;
-        $totalRepair = 0;
 
         foreach ($technicians as $technician) {
-            $plans = $plansByTechnician[$technician->id] ?? [];
+            $technicianTickets = $ticketsByTechnician->get($technician->id, collect());
+            $charge = 0;
 
-            usort($plans, fn (array $left, array $right): int => [
-                $left['expected_delivery_at']?->getTimestamp() ?? PHP_INT_MAX,
-                $left['ticket']->id,
-            ] <=> [
-                $right['expected_delivery_at']?->getTimestamp() ?? PHP_INT_MAX,
-                $right['ticket']->id,
-            ]);
+            foreach ($technicianTickets as $ticket) {
+                $charge += ($thresholds[(int) $ticket->status] ?? 0) * 60;
+            }
 
-            $charge = array_sum(array_column($plans, 'workload_minutes'));
-            $repair = array_sum(array_column($plans, 'repair_minutes'));
-            $overdue = count(array_filter($plans, fn (array $plan): bool => $plan['overdue']));
+            $overdue = $overdueByTechnician[$technician->id] ?? 0;
+            $count = $technicianTickets->count();
 
             $rows[] = [
                 'user' => $technician,
-                'tickets' => $plans,
-                'count' => count($plans),
+                'count' => $count,
                 'overdue_count' => $overdue,
                 'charge_minutes' => $charge,
-                'repair_minutes' => $repair,
                 'load' => 'balanced',
                 'load_label' => 'Équilibré',
             ];
 
-            $totalTickets += count($plans);
+            $totalTickets += $count;
             $totalOverdue += $overdue;
             $totalCharge += $charge;
-            $totalRepair += $repair;
         }
 
         $share = count($rows) > 0 ? $totalCharge / count($rows) : 0;
@@ -130,6 +133,8 @@ class TicketPlanning
             }
         }
 
+        $tickets = self::paginateTickets($technicianIds, $selectedTechnician, $now, $page);
+
         return [
             'technicians' => $rows,
             'summary' => [
@@ -137,10 +142,162 @@ class TicketPlanning
                 'technicians_count' => count($rows),
                 'overdue_count' => $totalOverdue,
                 'charge_minutes' => $totalCharge,
-                'repair_minutes' => $totalRepair,
             ],
-            'suggestions' => self::suggestions($rows),
+            'suggestions' => self::suggestions($rows, $ticketsByTechnician, $thresholds),
+            'tickets' => $tickets,
+            'groups' => self::groupsForPage($rows, $tickets->items()),
+            'selected_technician' => $selectedTechnician,
         ];
+    }
+
+    /**
+     * Overdue counts per technician from a light projection of the status history, mirroring
+     * TicketSla::current() without hydrating every ticket's full Eloquent history.
+     *
+     * @param  Collection<int, Ticket>  $tickets
+     * @param  array<int, int>  $thresholds
+     * @return array<int, int>
+     */
+    private static function overdueCountsByTechnician(Collection $tickets, array $thresholds, CarbonInterface $now): array
+    {
+        if ($tickets->isEmpty() || $thresholds === []) {
+            return [];
+        }
+
+        $historyByTicket = DB::table('ticket_status')
+            ->whereIn('ticket_id', $tickets->pluck('id')->all())
+            ->orderBy('ticket_id')
+            ->orderBy('id')
+            ->get(['ticket_id', 'status_id', 'start_at', 'created_at'])
+            ->groupBy('ticket_id');
+
+        $counts = [];
+
+        foreach ($tickets as $ticket) {
+            $status = (int) $ticket->status;
+            $threshold = $thresholds[$status] ?? null;
+
+            if ($threshold === null) {
+                continue;
+            }
+
+            $startedAt = self::stageStartedAt($ticket, $historyByTicket->get($ticket->id, collect()), $now);
+            $elapsed = max(0, intdiv($now->getTimestamp() - $startedAt->getTimestamp(), 60));
+
+            if ($elapsed > $threshold * 60) {
+                $counts[(int) $ticket->user_id] = ($counts[(int) $ticket->user_id] ?? 0) + 1;
+            }
+        }
+
+        return $counts;
+    }
+
+    /**
+     * Mirrors TicketSla::startedAt() on the light history projection rows.
+     *
+     * @param  Collection<int, object>  $history
+     */
+    private static function stageStartedAt(Ticket $ticket, Collection $history, CarbonInterface $now): CarbonInterface
+    {
+        $currentStatus = (int) $ticket->status;
+        $startedAt = null;
+
+        foreach ($history as $row) {
+            if ((int) $row->status_id === $currentStatus) {
+                $startedAt ??= self::historyTimestamp($row);
+            } else {
+                $startedAt = null;
+            }
+        }
+
+        if ($startedAt !== null) {
+            return $startedAt;
+        }
+
+        $last = $history->last();
+
+        return ($last ? self::historyTimestamp($last) : null)
+            ?? self::toCarbon($ticket->created_at)
+            ?? $now;
+    }
+
+    private static function historyTimestamp(object $row): ?CarbonInterface
+    {
+        return self::toCarbon($row->start_at ?? null) ?? self::toCarbon($row->created_at ?? null);
+    }
+
+    private static function toCarbon(mixed $value): ?CarbonInterface
+    {
+        if ($value instanceof CarbonInterface) {
+            return $value;
+        }
+
+        if ($value instanceof \DateTimeInterface) {
+            return Carbon::instance($value);
+        }
+
+        if (is_string($value) && $value !== '') {
+            return Carbon::parse($value);
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  list<int>  $technicianIds
+     * @return LengthAwarePaginator<int, array{ticket: Ticket, repair_minutes: int, workload_minutes: int, expected_delivery_at: ?CarbonInterface, overdue: bool}>
+     */
+    private static function paginateTickets(array $technicianIds, ?User $selectedTechnician, CarbonInterface $now, int $page): LengthAwarePaginator
+    {
+        $tickets = Ticket::query()
+            ->select('tickets.*')
+            ->join('users', 'users.id', '=', 'tickets.user_id')
+            ->whereIn('tickets.status', self::ACTIVE_STATUSES)
+            ->whereIn('tickets.user_id', $technicianIds === [] ? [0] : $technicianIds)
+            ->when($selectedTechnician !== null, fn (Builder $query) => $query->where('tickets.user_id', $selectedTechnician->id))
+            ->with([
+                'client:id,entreprise',
+                'statuses' => fn ($statuses) => $statuses->orderByPivot('id'),
+            ])
+            ->orderBy('users.nom')
+            ->orderBy('users.prenom')
+            ->orderBy('tickets.id')
+            ->paginate(self::TICKETS_PER_PAGE, ['*'], 'page', $page)
+            ->withQueryString();
+
+        $tickets->setCollection(
+            $tickets->getCollection()->map(fn (Ticket $ticket): array => self::planTicket($ticket, $now))
+        );
+
+        return $tickets;
+    }
+
+    /**
+     * @param  list<array{user: User, count: int, overdue_count: int, charge_minutes: int, load: string, load_label: string}>  $rows
+     * @param  list<array{ticket: Ticket, repair_minutes: int, workload_minutes: int, expected_delivery_at: ?CarbonInterface, overdue: bool}>  $plans
+     * @return list<array{user: User, count: int, overdue_count: int, charge_minutes: int, load: string, load_label: string, tickets: list<array{ticket: Ticket, repair_minutes: int, workload_minutes: int, expected_delivery_at: ?CarbonInterface, overdue: bool}>}>
+     */
+    private static function groupsForPage(array $rows, array $plans): array
+    {
+        $plansByTechnician = [];
+
+        foreach ($plans as $plan) {
+            $plansByTechnician[(int) $plan['ticket']->user_id][] = $plan;
+        }
+
+        $groups = [];
+
+        foreach ($rows as $row) {
+            $technicianPlans = $plansByTechnician[$row['user']->id] ?? [];
+
+            if ($technicianPlans === []) {
+                continue;
+            }
+
+            $groups[] = [...$row, 'tickets' => $technicianPlans];
+        }
+
+        return $groups;
     }
 
     /**
@@ -187,10 +344,12 @@ class TicketPlanning
      * the highest charge and minimizing the remaining gap between the two. A technician is skipped
      * once their ticket has been suggested, so the same ticket is never moved twice.
      *
-     * @param  list<array{user: User, tickets: list<array{ticket: Ticket, repair_minutes: int, workload_minutes: int, expected_delivery_at: ?CarbonInterface, overdue: bool}>, count: int, overdue_count: int, charge_minutes: int, repair_minutes: int, load: string, load_label: string}>  $rows
+     * @param  list<array{user: User, count: int, overdue_count: int, charge_minutes: int, load: string, load_label: string}>  $rows
+     * @param  Collection<int, Collection<int, Ticket>>  $ticketsByTechnician
+     * @param  array<int, int>  $thresholds
      * @return list<array{ticket: Ticket, from: User, to: User, ticket_minutes: int, from_before: int, to_before: int, from_after: int, to_after: int}>
      */
-    private static function suggestions(array $rows): array
+    private static function suggestions(array $rows, Collection $ticketsByTechnician, array $thresholds): array
     {
         if (count($rows) < 2) {
             return [];
@@ -199,10 +358,20 @@ class TicketPlanning
         $slots = [];
 
         foreach ($rows as $row) {
+            $plans = [];
+
+            foreach ($ticketsByTechnician->get($row['user']->id, collect()) as $ticket) {
+                $minutes = ($thresholds[(int) $ticket->status] ?? 0) * 60;
+
+                if ($minutes > 0) {
+                    $plans[] = ['ticket' => $ticket, 'minutes' => $minutes];
+                }
+            }
+
             $slots[$row['user']->id] = [
                 'user' => $row['user'],
                 'charge' => $row['charge_minutes'],
-                'tickets' => $row['tickets'],
+                'tickets' => $plans,
             ];
         }
 
@@ -238,7 +407,7 @@ class TicketPlanning
             $bestScore = null;
 
             foreach ($busiest['tickets'] as $index => $plan) {
-                $minutes = $plan['workload_minutes'];
+                $minutes = $plan['minutes'];
 
                 if ($minutes <= 0 || isset($movedTicketIds[$plan['ticket']->id])) {
                     continue;
@@ -246,7 +415,6 @@ class TicketPlanning
 
                 $fromAfter = $busiest['charge'] - $minutes;
                 $toAfter = $lightest['charge'] + $minutes;
-
                 $afterCharges = [];
 
                 foreach ($slots as $id => $slot) {
@@ -273,7 +441,7 @@ class TicketPlanning
             }
 
             $plan = $busiest['tickets'][$bestIndex];
-            $minutes = $plan['workload_minutes'];
+            $minutes = $plan['minutes'];
 
             $suggestions[] = [
                 'ticket' => $plan['ticket'],

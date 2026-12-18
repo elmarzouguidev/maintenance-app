@@ -5,6 +5,7 @@ use App\Models\Client;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Support\AdminNavigation;
+use App\Support\TicketPlanning;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -229,7 +230,93 @@ it('shows an empty state when there is no active technician and a column with no
         ->get(route('admin:tickets.planning'))
         ->assertOk()
         ->assertSee('Bennani Salma')
-        ->assertSee('Aucun ticket assigné.');
+        ->assertSee('Aucun ticket à planifier');
+});
+
+it('computes technician charges and overdue counts from the status history', function () {
+    config()->set('ticket-sla.thresholds', [Status::NON_TRAITE => 24, Status::EN_COURS_DE_REPARATION => 72]);
+    $youssef = planningTechnician('Amrani', 'Youssef');
+
+    $overdue = insertTicket($this->client->id, '1042', [
+        'status' => Status::NON_TRAITE,
+        'user_id' => $youssef->id,
+        'created_at' => '2026-12-10 09:00:00',
+        'updated_at' => '2026-12-10 09:00:00',
+    ]);
+    ($this->addHistory)($overdue, Status::NON_TRAITE, '2026-12-10 09:00:00');
+
+    $fresh = insertTicket($this->client->id, '1043', [
+        'status' => Status::EN_COURS_DE_REPARATION,
+        'user_id' => $youssef->id,
+        'created_at' => '2026-12-12 09:00:00',
+        'updated_at' => '2026-12-12 09:00:00',
+    ]);
+    ($this->addHistory)($fresh, Status::EN_COURS_DE_REPARATION, '2026-12-12 09:00:00');
+
+    Carbon::setTestNow('2026-12-12 10:00:00');
+    $planning = TicketPlanning::make();
+
+    expect($planning['summary'])->toMatchArray([
+        'tickets_count' => 2,
+        'technicians_count' => 1,
+        'overdue_count' => 1,
+        'charge_minutes' => (24 + 72) * 60,
+    ])->and($planning['technicians'][0])->toMatchArray([
+        'count' => 2,
+        'overdue_count' => 1,
+        'charge_minutes' => (24 + 72) * 60,
+    ]);
+});
+
+it('paginates the ticket board and keeps the technician filter in the links', function () {
+    $planner = userWithPermissions(['ticket.planning.browse']);
+    $technician = planningTechnician('Amrani', 'Youssef');
+
+    for ($index = 0; $index < TicketPlanning::TICKETS_PER_PAGE + 2; $index++) {
+        insertTicket($this->client->id, (string) (1042 + $index), [
+            'article' => 'Ticket '.$index,
+            'status' => Status::A_REPARER,
+            'user_id' => $technician->id,
+        ]);
+    }
+
+    $this->actingAs($planner)
+        ->get(route('admin:tickets.planning'))
+        ->assertOk()
+        ->assertSee('1042')
+        ->assertSee((string) (1042 + TicketPlanning::TICKETS_PER_PAGE - 1))
+        ->assertDontSee((string) (1042 + TicketPlanning::TICKETS_PER_PAGE))
+        ->assertSee('?page=2', false);
+
+    $this->actingAs($planner)
+        ->get(route('admin:tickets.planning', ['page' => 2]))
+        ->assertOk()
+        ->assertSee((string) (1042 + TicketPlanning::TICKETS_PER_PAGE))
+        ->assertSee((string) (1042 + TicketPlanning::TICKETS_PER_PAGE + 1))
+        ->assertDontSee('1042');
+
+    $this->actingAs($planner)
+        ->get(route('admin:tickets.planning', ['technicien' => $technician->id]))
+        ->assertOk()
+        ->assertSee('Filtré')
+        ->assertSee('Voir tous les techniciens')
+        ->assertSee('technicien='.$technician->id.'&amp;page=2', false);
+});
+
+it('filters the planning board to one technician', function () {
+    $planner = userWithPermissions(['ticket.planning.browse']);
+    $youssef = planningTechnician('Amrani', 'Youssef');
+    $salma = planningTechnician('Bennani', 'Salma');
+
+    insertTicket($this->client->id, '1042', ['article' => 'Ticket de Youssef', 'status' => Status::A_REPARER, 'user_id' => $youssef->id]);
+    insertTicket($this->client->id, '1043', ['article' => 'Ticket de Salma', 'status' => Status::A_REPARER, 'user_id' => $salma->id]);
+
+    $this->actingAs($planner)
+        ->get(route('admin:tickets.planning', ['technicien' => $salma->id]))
+        ->assertOk()
+        ->assertSee('Ticket de Salma')
+        ->assertDontSee('Ticket de Youssef')
+        ->assertSee('Filtré');
 });
 
 it('adds the planning entry to the navigation only for users allowed to browse it', function () {

@@ -1,9 +1,8 @@
 {{--
-    Technician planning: assigned open tickets grouped by active technician (ticket.work), with
-    the repair time recorded in the status history, the expected delivery date (the SLA deadline
-    of the current stage), the load of each technician and suggested transfers that reduce the
-    spread. Reassigning goes through the existing tickets.reassign endpoint and permission
-    (ticket.reassign).
+    Technician planning: active technicians' workload overview (charge, overdue count and load),
+    suggested transfers and a paginated board of assigned open tickets grouped by technician.
+    Repair time comes from the status history; the expected delivery date is the current stage's
+    SLA deadline. Reassigning goes through the existing tickets.reassign endpoint and permission.
 --}}
 @extends('layouts.admin')
 
@@ -12,6 +11,11 @@
 @section('content')
     @php
         $format = static fn (int $minutes): string => \App\Support\UiKit\Format::duration($minutes);
+        $loadVariant = static fn (string $load): string => match ($load) {
+            'high' => 'danger',
+            'low' => 'success',
+            default => 'neutral',
+        };
     @endphp
 
     <div class="space-y-6">
@@ -19,12 +23,12 @@
 
         <x-admin.stats-grid>
             <x-admin.stats-card title="Tickets planifiés" :value="$planning['summary']['tickets_count']" icon="wrench" variant="info" />
-            <x-admin.stats-card title="Tickets en retard" :value="$planning['summary']['overdue_count']" icon="exclamation-circle" :variant="$planning['summary']['overdue_count'] > 0 ? 'danger' : 'success'" />
-            <x-admin.stats-card title="Temps de réparation cumulé" :value="$format($planning['summary']['repair_minutes'])" icon="clock" variant="neutral" />
+            <x-admin.stats-card title="Tickets en retard" :value="$planning['summary']['overdue_count']" icon="exclamation-circle" :variant="$planning['summary']['overdue_count'] > 0 ? 'danger' : 'neutral'" />
+            <x-admin.stats-card title="Techniciens actifs" :value="$planning['summary']['technicians_count']" icon="users" variant="neutral" />
             <x-admin.stats-card title="Charge totale" :value="$format($planning['summary']['charge_minutes'])" icon="chart" variant="neutral" />
         </x-admin.stats-grid>
 
-        <p class="text-small text-fg-muted">La livraison prévue est l’échéance SLA de l’étape en cours ; la charge additionne les seuils SLA des tickets ouverts.</p>
+        <p class="text-small text-fg-muted">La livraison prévue correspond à l’échéance SLA de l’étape en cours ; la charge additionne les seuils SLA des tickets ouverts.</p>
 
         @if ($planning['suggestions'] !== [])
             <section aria-labelledby="planning-suggestions-title" class="admin-card">
@@ -65,101 +69,160 @@
             </section>
         @endif
 
-        <section aria-labelledby="planning-board-title" class="space-y-4">
-            <h2 id="planning-board-title" class="admin-section-title">Charge par technicien</h2>
+        <section aria-labelledby="planning-workload-title" class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 id="planning-workload-title" class="admin-section-title">Charge par technicien</h2>
+                @if ($planning['selected_technician'])
+                    <x-admin.button href="{{ route('admin:tickets.planning') }}#planning-tickets" size="sm" variant="ghost" icon="close">Voir tous les techniciens</x-admin.button>
+                @endif
+            </div>
 
             @if ($planning['technicians'] === [])
                 <div class="admin-card">
                     <x-admin.empty-state icon="users" title="Aucun technicien actif" description="Aucun utilisateur actif ne possède la permission « Recevoir des tickets à diagnostiquer ou réparer »." />
                 </div>
             @else
-                <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                <x-admin.table :headers="['Technicien', 'Tickets ouverts', 'En retard', 'Charge', 'État']">
                     @foreach ($planning['technicians'] as $technician)
                         @php
-                            $technicianUser = $technician['user'];
-                            $targets = collect($planning['technicians'])
-                                ->pluck('user')
-                                ->reject(fn ($candidate) => $candidate->id === $technicianUser->id)
-                                ->mapWithKeys(fn ($candidate) => [$candidate->id => $candidate->full_name])
-                                ->all();
-                            $loadVariant = match ($technician['load']) {
-                                'high' => 'danger',
-                                'low' => 'success',
-                                default => 'neutral',
-                            };
+                            $isSelected = $planning['selected_technician']?->id === $technician['user']->id;
                         @endphp
-
-                        <section aria-labelledby="planning-tech-{{ $technicianUser->id }}" class="admin-card flex min-w-0 flex-col">
-                            <div class="admin-card-header flex flex-wrap items-start justify-between gap-3">
-                                <div class="min-w-0">
-                                    <h3 id="planning-tech-{{ $technicianUser->id }}" class="admin-section-title">{{ $technicianUser->full_name }}</h3>
-                                    <p class="mt-0.5 text-small text-fg-muted">
-                                        <span class="tabular-nums">{{ $technician['count'] }}</span> {{ $technician['count'] > 1 ? 'tickets' : 'ticket' }}
-                                        · Charge {{ $format($technician['charge_minutes']) }}
-                                        @if ($technician['overdue_count'] > 0)
-                                            · <span class="font-medium text-status-danger-strong">{{ $technician['overdue_count'] }} en retard</span>
-                                        @endif
-                                    </p>
-                                </div>
-                                <x-admin.badge :variant="$loadVariant">{{ $technician['load_label'] }}</x-admin.badge>
-                            </div>
-
-                            <div class="admin-card-body min-w-0 space-y-3">
-                                @forelse ($technician['tickets'] as $plan)
-                                    @php($ticket = $plan['ticket'])
-                                    <article class="min-w-0 space-y-2 rounded-control border border-line p-3">
-                                        <div class="flex flex-wrap items-start justify-between gap-2">
-                                            <div class="min-w-0">
-                                                <a href="{{ $ticket->url }}" class="font-medium tabular-nums text-accent hover:underline focus-visible:outline-2 focus-visible:outline-focus">{{ $ticket->code }}</a>
-                                                <p class="truncate text-small text-fg-muted">{{ optional($ticket->client)->entreprise }}</p>
-                                            </div>
-                                            <x-tickets.status-badge :ticket="$ticket" />
-                                        </div>
-
-                                        <p class="text-small text-fg">{{ $ticket->article }}</p>
-
-                                        <dl class="grid grid-cols-2 gap-x-3 gap-y-2">
-                                            <div class="min-w-0">
-                                                <dt class="text-caption text-fg-muted">Temps de réparation</dt>
-                                                <dd class="mt-0.5 text-small text-fg tabular-nums">
-                                                    @if ($plan['repair_minutes'] > 0)
-                                                        {{ $format($plan['repair_minutes']) }}
-                                                    @else
-                                                        <span class="text-fg-muted">Non commencée</span>
-                                                    @endif
-                                                </dd>
-                                            </div>
-                                            <div class="min-w-0">
-                                                <dt class="text-caption text-fg-muted">Livraison prévue</dt>
-                                                <dd class="mt-0.5 flex flex-wrap items-center gap-1.5 text-small text-fg">
-                                                    <x-admin.date :value="$plan['expected_delivery_at']" />
-                                                    @if ($plan['overdue'])
-                                                        <x-admin.badge variant="danger">En retard</x-admin.badge>
-                                                    @endif
-                                                </dd>
-                                            </div>
-                                        </dl>
-
-                                        @if ($canReassign && $targets !== [])
-                                            <details class="group">
-                                                <summary class="inline-flex cursor-pointer items-center gap-1 rounded-control text-small font-medium text-accent hover:underline focus-visible:outline-2 focus-visible:outline-focus">Déplacer</summary>
-                                                <form method="POST" action="{{ route('admin:tickets.reassign', $ticket->uuid) }}" class="mt-3 grid gap-3">
-                                                    @csrf
-                                                    <input type="hidden" name="reassignment_reason" value="Rééquilibrage de charge depuis le planning">
-                                                    <x-admin.form-select name="technicien_id" id="planning-move-{{ $ticket->id }}" label="Nouveau technicien" :options="$targets" placeholder="Choisir un technicien" required />
-                                                    <x-admin.button type="submit" size="sm" variant="secondary" icon="arrows">Déplacer le ticket</x-admin.button>
-                                                </form>
-                                            </details>
-                                        @endif
-                                    </article>
-                                @empty
-                                    <p class="text-small text-fg-muted">Aucun ticket assigné.</p>
-                                @endforelse
-                            </div>
-                        </section>
+                        <tr>
+                            <td>
+                                <a href="{{ route('admin:tickets.planning', ['technicien' => $technician['user']->id]) }}#planning-tickets" @if ($isSelected) aria-current="true" @endif class="inline-flex flex-wrap items-center gap-2 font-medium text-fg hover:underline focus-visible:outline-2 focus-visible:outline-focus">
+                                    {{ $technician['user']->full_name }}
+                                    @if ($isSelected)
+                                        <x-admin.badge variant="info">Filtré</x-admin.badge>
+                                    @endif
+                                </a>
+                            </td>
+                            <td class="tabular-nums">{{ $technician['count'] }}</td>
+                            <td class="tabular-nums">
+                                @if ($technician['overdue_count'] > 0)
+                                    <span class="font-medium text-status-danger-strong">{{ $technician['overdue_count'] }}</span>
+                                @else
+                                    <span class="text-fg-muted">—</span>
+                                @endif
+                            </td>
+                            <td class="tabular-nums">{{ $format($technician['charge_minutes']) }}</td>
+                            <td><x-admin.badge :variant="$loadVariant($technician['load'])">{{ $technician['load_label'] }}</x-admin.badge></td>
+                        </tr>
                     @endforeach
-                </div>
+                </x-admin.table>
             @endif
         </section>
+
+        @if ($planning['technicians'] !== [])
+            @php
+                $emptyTitle = $planning['tickets']->total() > 0 ? 'Aucun ticket sur cette page' : 'Aucun ticket à planifier';
+                $emptyDescription = $planning['tickets']->total() > 0
+                    ? 'Revenez à la première page pour voir les tickets assignés.'
+                    : ($planning['selected_technician']
+                        ? 'Ce technicien n’a aucun ticket ouvert assigné.'
+                        : 'Aucun ticket ouvert n’est assigné aux techniciens actifs.');
+            @endphp
+
+            <section id="planning-tickets" aria-labelledby="planning-tickets-title" class="space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <h2 id="planning-tickets-title" class="admin-section-title">Tickets assignés</h2>
+                    <p class="text-small text-fg-muted tabular-nums">
+                        {{ $planning['tickets']->total() }} {{ $planning['tickets']->total() > 1 ? 'tickets' : 'ticket' }}
+                        @if ($planning['selected_technician'])
+                            · {{ $planning['selected_technician']->full_name }}
+                        @endif
+                    </p>
+                </div>
+
+                @if ($planning['groups'] === [])
+                    <div class="admin-card">
+                        <x-admin.empty-state icon="wrench" :title="$emptyTitle" :description="$emptyDescription" />
+                    </div>
+                @else
+                    <div class="space-y-6">
+                        @foreach ($planning['groups'] as $group)
+                            @php
+                                $technician = $group['user'];
+                                $targets = collect($planning['technicians'])
+                                    ->pluck('user')
+                                    ->reject(fn ($candidate) => $candidate->id === $technician->id)
+                                    ->mapWithKeys(fn ($candidate) => [$candidate->id => $candidate->full_name])
+                                    ->all();
+                            @endphp
+
+                            <section aria-labelledby="planning-tech-{{ $technician->id }}" class="space-y-3">
+                                <div class="flex flex-wrap items-start justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <h3 id="planning-tech-{{ $technician->id }}" class="admin-section-title">{{ $technician->full_name }}</h3>
+                                        <p class="mt-0.5 text-small text-fg-muted">
+                                            <span class="tabular-nums">{{ $group['count'] }}</span> {{ $group['count'] > 1 ? 'tickets' : 'ticket' }}
+                                            · Charge {{ $format($group['charge_minutes']) }}
+                                            @if ($group['overdue_count'] > 0)
+                                                · <span class="font-medium text-status-danger-strong">{{ $group['overdue_count'] }} en retard</span>
+                                            @endif
+                                        </p>
+                                    </div>
+                                    <x-admin.badge :variant="$loadVariant($group['load'])">{{ $group['load_label'] }}</x-admin.badge>
+                                </div>
+
+                                <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                                    @foreach ($group['tickets'] as $plan)
+                                        @php
+                                            $ticket = $plan['ticket'];
+                                        @endphp
+                                        <article class="min-w-0 space-y-2 rounded-control border border-line p-3">
+                                            <div class="flex flex-wrap items-start justify-between gap-2">
+                                                <div class="min-w-0">
+                                                    <a href="{{ $ticket->url }}" class="font-medium tabular-nums text-accent hover:underline focus-visible:outline-2 focus-visible:outline-focus">{{ $ticket->code }}</a>
+                                                    <p class="truncate text-small text-fg-muted">{{ optional($ticket->client)->entreprise }}</p>
+                                                </div>
+                                                <x-tickets.status-badge :ticket="$ticket" />
+                                            </div>
+
+                                            <p class="text-small text-fg">{{ $ticket->article }}</p>
+
+                                            <dl class="grid grid-cols-2 gap-x-3 gap-y-2">
+                                                <div class="min-w-0">
+                                                    <dt class="text-caption text-fg-muted">Temps de réparation</dt>
+                                                    <dd class="mt-0.5 text-small text-fg tabular-nums">
+                                                        @if ($plan['repair_minutes'] > 0)
+                                                            {{ $format($plan['repair_minutes']) }}
+                                                        @else
+                                                            <span class="text-fg-muted">Non commencée</span>
+                                                        @endif
+                                                    </dd>
+                                                </div>
+                                                <div class="min-w-0">
+                                                    <dt class="text-caption text-fg-muted">Livraison prévue</dt>
+                                                    <dd class="mt-0.5 flex flex-wrap items-center gap-1.5 text-small text-fg">
+                                                        <x-admin.date :value="$plan['expected_delivery_at']" />
+                                                        @if ($plan['overdue'])
+                                                            <x-admin.badge variant="danger">En retard</x-admin.badge>
+                                                        @endif
+                                                    </dd>
+                                                </div>
+                                            </dl>
+
+                                            @if ($canReassign && $targets !== [])
+                                                <details class="group">
+                                                    <summary class="inline-flex cursor-pointer items-center gap-1 rounded-control text-small font-medium text-accent hover:underline focus-visible:outline-2 focus-visible:outline-focus">Déplacer</summary>
+                                                    <form method="POST" action="{{ route('admin:tickets.reassign', $ticket->uuid) }}" class="mt-3 grid gap-3">
+                                                        @csrf
+                                                        <input type="hidden" name="reassignment_reason" value="Rééquilibrage de charge depuis le planning">
+                                                        <x-admin.form-select name="technicien_id" id="planning-move-{{ $ticket->id }}" label="Nouveau technicien" :options="$targets" placeholder="Choisir un technicien" required />
+                                                        <x-admin.button type="submit" size="sm" variant="secondary" icon="arrows">Déplacer le ticket</x-admin.button>
+                                                    </form>
+                                                </details>
+                                            @endif
+                                        </article>
+                                    @endforeach
+                                </div>
+                            </section>
+                        @endforeach
+                    </div>
+                @endif
+
+                {{ $planning['tickets']->fragment('planning-tickets')->links('pagination::admin') }}
+            </section>
+        @endif
     </div>
 @endsection
