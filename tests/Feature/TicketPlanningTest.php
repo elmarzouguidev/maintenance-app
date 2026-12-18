@@ -2,6 +2,7 @@
 
 use App\Constants\Status;
 use App\Models\Client;
+use App\Models\TechnicianCapacity;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Support\AdminNavigation;
@@ -317,6 +318,142 @@ it('filters the planning board to one technician', function () {
         ->assertSee('Ticket de Salma')
         ->assertDontSee('Ticket de Youssef')
         ->assertSee('Filtré');
+});
+
+it('ships the ticket.planning.capacity permission ungranted', function () {
+    $permission = Permission::query()
+        ->where('name', 'ticket.planning.capacity')
+        ->where('guard_name', 'admin')
+        ->first();
+
+    expect($permission)->not->toBeNull()
+        ->and($permission?->public_name)->toBe('Gérer la capacité des techniciens')
+        ->and(DB::table('model_has_permissions')->where('permission_id', $permission?->id)->exists())->toBeFalse()
+        ->and(DB::table('role_has_permissions')->where('permission_id', $permission?->id)->exists())->toBeFalse();
+});
+
+it('weights technician workload by weekly capacity', function () {
+    config()->set('ticket-sla.thresholds', [
+        Status::EN_COURS_DE_REPARATION => 72,
+        Status::A_REPARER => 48,
+    ]);
+    $youssef = planningTechnician('Amrani', 'Youssef');
+    $salma = planningTechnician('Bennani', 'Salma');
+
+    insertTicket($this->client->id, '1042', ['status' => Status::EN_COURS_DE_REPARATION, 'user_id' => $youssef->id]);
+    insertTicket($this->client->id, '1043', ['status' => Status::EN_COURS_DE_REPARATION, 'user_id' => $youssef->id]);
+    insertTicket($this->client->id, '1044', ['status' => Status::EN_COURS_DE_REPARATION, 'user_id' => $salma->id]);
+
+    $before = TicketPlanning::make();
+
+    expect($before['technicians'][0])->toMatchArray([
+        'charge_minutes' => 144 * 60,
+        'weekly_minutes' => TicketPlanning::DEFAULT_WEEKLY_MINUTES,
+        'load_label' => 'Surchargé',
+    ])->and($before['technicians'][1])->toMatchArray([
+        'charge_minutes' => 72 * 60,
+        'weekly_minutes' => TicketPlanning::DEFAULT_WEEKLY_MINUTES,
+        'load_label' => 'Disponible',
+    ]);
+
+    TechnicianCapacity::factory()->create(['user_id' => $salma->id, 'weekly_minutes' => 1200]);
+
+    $after = TicketPlanning::make();
+
+    expect($after['technicians'][0]['load'])->toBe('balanced')
+        ->and($after['technicians'][1])->toMatchArray([
+            'weekly_minutes' => 1200,
+            'load' => 'balanced',
+        ]);
+});
+
+it('updates technician weekly capacity with the capacity permission and resets the default', function () {
+    $manager = userWithPermissions(['ticket.planning.browse', 'ticket.planning.capacity']);
+    $technician = planningTechnician('Amrani', 'Youssef');
+
+    $this->actingAs($manager)
+        ->get(route('admin:tickets.planning'))
+        ->assertOk()
+        ->assertSee('Heures / sem.');
+
+    $this->actingAs($manager)
+        ->from(route('admin:tickets.planning'))
+        ->post(route('admin:tickets.planning.capacity'), [
+            'technician_id' => $technician->id,
+            'weekly_hours' => '35',
+        ])
+        ->assertRedirect(route('admin:tickets.planning'))
+        ->assertSessionHas('success');
+
+    expect((int) TechnicianCapacity::query()->where('user_id', $technician->id)->value('weekly_minutes'))->toBe(2100);
+
+    $this->actingAs($manager)
+        ->get(route('admin:tickets.planning'))
+        ->assertOk()
+        ->assertSee('35');
+
+    $this->actingAs($manager)
+        ->from(route('admin:tickets.planning'))
+        ->post(route('admin:tickets.planning.capacity'), [
+            'technician_id' => $technician->id,
+            'weekly_hours' => '40',
+        ])
+        ->assertRedirect(route('admin:tickets.planning'));
+
+    expect(TechnicianCapacity::query()->where('user_id', $technician->id)->exists())->toBeFalse();
+});
+
+it('validates capacity hours and hides capacity editing without the capacity permission', function () {
+    $planner = userWithPermissions(['ticket.planning.browse']);
+    $manager = userWithPermissions(['ticket.planning.browse', 'ticket.planning.capacity']);
+    $technician = planningTechnician('Amrani', 'Youssef');
+
+    $this->actingAs($planner)
+        ->get(route('admin:tickets.planning'))
+        ->assertOk()
+        ->assertSee('Amrani Youssef')
+        ->assertDontSee('Heures / sem.');
+
+    $this->actingAs($planner)
+        ->post(route('admin:tickets.planning.capacity'), [
+            'technician_id' => $technician->id,
+            'weekly_hours' => '20',
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($manager)
+        ->from(route('admin:tickets.planning'))
+        ->post(route('admin:tickets.planning.capacity'), [
+            'technician_id' => $technician->id,
+            'weekly_hours' => '200',
+        ])
+        ->assertRedirect(route('admin:tickets.planning'))
+        ->assertSessionHasErrors('weekly_hours');
+
+    expect(TechnicianCapacity::query()->where('user_id', $technician->id)->exists())->toBeFalse();
+});
+
+it('accounts for weekly capacity in suggested transfers', function () {
+    config()->set('ticket-sla.thresholds', [
+        Status::EN_COURS_DE_REPARATION => 72,
+        Status::A_REPARER => 48,
+    ]);
+    $youssef = planningTechnician('Amrani', 'Youssef');
+    $salma = planningTechnician('Bennani', 'Salma');
+
+    insertTicket($this->client->id, '1042', ['status' => Status::EN_COURS_DE_REPARATION, 'user_id' => $youssef->id]);
+    insertTicket($this->client->id, '1043', ['status' => Status::A_REPARER, 'user_id' => $youssef->id]);
+    insertTicket($this->client->id, '1044', ['status' => Status::EN_COURS_DE_REPARATION, 'user_id' => $salma->id]);
+
+    expect(TicketPlanning::make()['suggestions'])->toBe([]);
+
+    TechnicianCapacity::factory()->create(['user_id' => $youssef->id, 'weekly_minutes' => 1200]);
+
+    $suggestions = TicketPlanning::make()['suggestions'];
+
+    expect($suggestions)->toHaveCount(1)
+        ->and($suggestions[0]['from']->id)->toBe($youssef->id)
+        ->and($suggestions[0]['to']->id)->toBe($salma->id);
 });
 
 it('adds the planning entry to the navigation only for users allowed to browse it', function () {

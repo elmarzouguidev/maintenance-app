@@ -96,6 +96,17 @@ class Format
     }
 
     /**
+     * "40 h", "37,5 h" from a number of minutes, without the day breakdown of duration().
+     */
+    public static function hours(int $minutes): string
+    {
+        $hours = max($minutes, 0) / 60;
+        $formatted = rtrim(rtrim(number_format($hours, 2, self::$decimalSeparator, self::$thousandsSeparator), '0'), self::$decimalSeparator);
+
+        return $formatted.self::SPACE.'h';
+    }
+
+    /**
      * "2 jours et 3 h", "3 h 20 min", "45 min" from a number of minutes (French wording).
      */
     public static function duration(int $minutes): string

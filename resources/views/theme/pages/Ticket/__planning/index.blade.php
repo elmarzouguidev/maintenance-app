@@ -11,6 +11,7 @@
 @section('content')
     @php
         $format = static fn (int $minutes): string => \App\Support\UiKit\Format::duration($minutes);
+        $formatHours = static fn (int $minutes): string => \App\Support\UiKit\Format::hours($minutes);
         $loadVariant = static fn (string $load): string => match ($load) {
             'high' => 'danger',
             'low' => 'success',
@@ -28,7 +29,7 @@
             <x-admin.stats-card title="Charge totale" :value="$format($planning['summary']['charge_minutes'])" icon="chart" variant="neutral" />
         </x-admin.stats-grid>
 
-        <p class="text-small text-fg-muted">La livraison prévue correspond à l’échéance SLA de l’étape en cours ; la charge additionne les seuils SLA des tickets ouverts.</p>
+        <p class="text-small text-fg-muted">La livraison prévue correspond à l’échéance SLA de l’étape en cours ; la charge additionne les seuils SLA des tickets ouverts et est pondérée par la capacité hebdomadaire de chaque technicien.</p>
 
         @if ($planning['suggestions'] !== [])
             <section aria-labelledby="planning-suggestions-title" class="admin-card">
@@ -82,10 +83,14 @@
                     <x-admin.empty-state icon="users" title="Aucun technicien actif" description="Aucun utilisateur actif ne possède la permission « Recevoir des tickets à diagnostiquer ou réparer »." />
                 </div>
             @else
-                <x-admin.table :headers="['Technicien', 'Tickets ouverts', 'En retard', 'Charge', 'État']">
+                <x-admin.table :headers="['Technicien', 'Tickets ouverts', 'En retard', 'Charge', 'Capacité', 'État']">
                     @foreach ($planning['technicians'] as $technician)
                         @php
                             $isSelected = $planning['selected_technician']?->id === $technician['user']->id;
+                            $hoursValue = old('technician_id') == $technician['user']->id
+                                ? old('weekly_hours', number_format($technician['weekly_minutes'] / 60, 2, '.', ''))
+                                : number_format($technician['weekly_minutes'] / 60, 2, '.', '');
+                            $hoursValue = rtrim(rtrim((string) $hoursValue, '0'), '.');
                         @endphp
                         <tr>
                             <td>
@@ -105,6 +110,23 @@
                                 @endif
                             </td>
                             <td class="tabular-nums">{{ $format($technician['charge_minutes']) }}</td>
+                            <td>
+                                @if ($canManageCapacity)
+                                    <details class="group">
+                                        <summary class="inline-flex cursor-pointer items-center gap-1 rounded-control text-small font-medium text-accent hover:underline focus-visible:outline-2 focus-visible:outline-focus">
+                                            <span class="tabular-nums">{{ $formatHours($technician['weekly_minutes']) }}</span> / sem.
+                                        </summary>
+                                        <form method="POST" action="{{ route('admin:tickets.planning.capacity') }}" class="mt-2 flex flex-wrap items-end gap-2">
+                                            @csrf
+                                            <input type="hidden" name="technician_id" value="{{ $technician['user']->id }}">
+                                            <x-admin.form-input name="weekly_hours" :id="'planning-capacity-'.$technician['user']->id" type="number" label="Heures / sem." :value="$hoursValue" min="0" max="168" step="0.5" required class="w-28" />
+                                            <x-admin.button type="submit" size="sm" variant="secondary" icon="check">Enregistrer</x-admin.button>
+                                        </form>
+                                    </details>
+                                @else
+                                    <span class="tabular-nums">{{ $formatHours($technician['weekly_minutes']) }}</span> / sem.
+                                @endif
+                            </td>
                             <td><x-admin.badge :variant="$loadVariant($technician['load'])">{{ $technician['load_label'] }}</x-admin.badge></td>
                         </tr>
                     @endforeach
@@ -156,6 +178,7 @@
                                         <p class="mt-0.5 text-small text-fg-muted">
                                             <span class="tabular-nums">{{ $group['count'] }}</span> {{ $group['count'] > 1 ? 'tickets' : 'ticket' }}
                                             · Charge {{ $format($group['charge_minutes']) }}
+                                            · Capacité {{ $formatHours($group['weekly_minutes']) }} / sem.
                                             @if ($group['overdue_count'] > 0)
                                                 · <span class="font-medium text-status-danger-strong">{{ $group['overdue_count'] }} en retard</span>
                                             @endif

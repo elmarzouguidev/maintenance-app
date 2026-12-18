@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Constants\Status;
+use App\Models\TechnicianCapacity;
 use App\Models\Ticket;
 use App\Models\User;
 use Carbon\CarbonInterface;
@@ -24,6 +25,11 @@ class TicketPlanning
     public const TICKETS_PER_PAGE = 12;
 
     /**
+     * Default weekly capacity of a technician when no capacity row overrides it (40 hours).
+     */
+    public const DEFAULT_WEEKLY_MINUTES = 2400;
+
+    /**
      * Statuses that still occupy a technician: delivered (LIVRE), returned (RETOUR_*) and
      * closed tickets are left out of the planning.
      *
@@ -43,11 +49,11 @@ class TicketPlanning
 
     /**
      * @return array{
-     *     technicians: list<array{user: User, count: int, overdue_count: int, charge_minutes: int, load: string, load_label: string}>,
+     *     technicians: list<array{user: User, count: int, overdue_count: int, charge_minutes: int, weekly_minutes: int, load: string, load_label: string}>,
      *     summary: array{tickets_count: int, technicians_count: int, overdue_count: int, charge_minutes: int},
      *     suggestions: list<array{ticket: Ticket, from: User, to: User, ticket_minutes: int, from_before: int, to_before: int, from_after: int, to_after: int}>,
      *     tickets: LengthAwarePaginator<int, array{ticket: Ticket, repair_minutes: int, workload_minutes: int, expected_delivery_at: ?CarbonInterface, overdue: bool}>,
-     *     groups: list<array{user: User, count: int, overdue_count: int, charge_minutes: int, load: string, load_label: string, tickets: list<array{ticket: Ticket, repair_minutes: int, workload_minutes: int, expected_delivery_at: ?CarbonInterface, overdue: bool}>}>,
+     *     groups: list<array{user: User, count: int, overdue_count: int, charge_minutes: int, weekly_minutes: int, load: string, load_label: string, tickets: list<array{ticket: Ticket, repair_minutes: int, workload_minutes: int, expected_delivery_at: ?CarbonInterface, overdue: bool}>}>,
      *     selected_technician: ?User
      * }
      */
@@ -67,6 +73,11 @@ class TicketPlanning
             : null;
         $technicianIds = $technicians->pluck('id')->all();
         $thresholds = TicketSla::thresholds();
+        $capacities = $technicianIds === []
+            ? collect()
+            : TechnicianCapacity::query()
+                ->whereIn('user_id', $technicianIds)
+                ->pluck('weekly_minutes', 'user_id');
 
         $overviewTickets = $technicianIds === []
             ? collect()
@@ -100,6 +111,7 @@ class TicketPlanning
                 'count' => $count,
                 'overdue_count' => $overdue,
                 'charge_minutes' => $charge,
+                'weekly_minutes' => max(0, (int) $capacities->get($technician->id, self::DEFAULT_WEEKLY_MINUTES)),
                 'load' => 'balanced',
                 'load_label' => 'Équilibré',
             ];
@@ -109,24 +121,36 @@ class TicketPlanning
             $totalCharge += $charge;
         }
 
-        $share = count($rows) > 0 ? $totalCharge / count($rows) : 0;
+        $totalWeight = array_sum(array_column($rows, 'weekly_minutes'));
+        $equalWeights = $totalWeight <= 0;
+        $weights = [];
+        $effectiveTotalWeight = 0;
 
         foreach ($rows as $index => $row) {
-            if ($share <= 0) {
+            $weights[$index] = $equalWeights ? 1 : $row['weekly_minutes'];
+            $effectiveTotalWeight += $weights[$index];
+        }
+
+        $unitShare = $effectiveTotalWeight > 0 ? $totalCharge / $effectiveTotalWeight : 0;
+
+        foreach ($rows as $index => $row) {
+            $expected = $unitShare * $weights[$index];
+
+            if ($unitShare <= 0 || $row['charge_minutes'] <= 0) {
                 $rows[$index]['load'] = 'low';
                 $rows[$index]['load_label'] = 'Disponible';
 
                 continue;
             }
 
-            if ($row['charge_minutes'] > $share * 1.25) {
+            if ($row['charge_minutes'] > $expected * 1.25) {
                 $rows[$index]['load'] = 'high';
                 $rows[$index]['load_label'] = 'Surchargé';
 
                 continue;
             }
 
-            if ($row['charge_minutes'] < $share * 0.75) {
+            if ($row['charge_minutes'] < $expected * 0.75) {
                 $rows[$index]['load'] = 'low';
                 $rows[$index]['load_label'] = 'Disponible';
             }
@@ -279,9 +303,9 @@ class TicketPlanning
     }
 
     /**
-     * @param  list<array{user: User, count: int, overdue_count: int, charge_minutes: int, load: string, load_label: string}>  $rows
+     * @param  list<array{user: User, count: int, overdue_count: int, charge_minutes: int, weekly_minutes: int, load: string, load_label: string}>  $rows
      * @param  list<array{ticket: Ticket, repair_minutes: int, workload_minutes: int, expected_delivery_at: ?CarbonInterface, overdue: bool}>  $plans
-     * @return list<array{user: User, count: int, overdue_count: int, charge_minutes: int, load: string, load_label: string, tickets: list<array{ticket: Ticket, repair_minutes: int, workload_minutes: int, expected_delivery_at: ?CarbonInterface, overdue: bool}>}>
+     * @return list<array{user: User, count: int, overdue_count: int, charge_minutes: int, weekly_minutes: int, load: string, load_label: string, tickets: list<array{ticket: Ticket, repair_minutes: int, workload_minutes: int, expected_delivery_at: ?CarbonInterface, overdue: bool}>}>
      */
     private static function groupsForPage(array $rows, array $plans): array
     {
@@ -346,11 +370,13 @@ class TicketPlanning
     }
 
     /**
-     * Up to three transfers from the busiest to the least-loaded technician, each one lowering
-     * the highest charge and minimizing the remaining gap between the two. A technician is skipped
-     * once their ticket has been suggested, so the same ticket is never moved twice.
+     * Up to three transfers from the busiest to the least-loaded technician, compared by
+     * weekly capacity (a zero weight makes a technician unavailable as a target; when every
+     * capacity is zero, equal weights are used). Each transfer must lower the highest load
+     * ratio, choosing the ticket that leaves the smallest peak; a technician is skipped once
+     * their ticket has been suggested, so the same ticket is never moved twice.
      *
-     * @param  list<array{user: User, count: int, overdue_count: int, charge_minutes: int, load: string, load_label: string}>  $rows
+     * @param  list<array{user: User, count: int, overdue_count: int, charge_minutes: int, weekly_minutes: int, load: string, load_label: string}>  $rows
      * @param  Collection<int, Collection<int, Ticket>>  $ticketsByTechnician
      * @param  array<int, int>  $thresholds
      * @return list<array{ticket: Ticket, from: User, to: User, ticket_minutes: int, from_before: int, to_before: int, from_after: int, to_after: int}>
@@ -362,6 +388,7 @@ class TicketPlanning
         }
 
         $slots = [];
+        $allWeightsZero = true;
 
         foreach ($rows as $row) {
             $plans = [];
@@ -374,43 +401,73 @@ class TicketPlanning
                 }
             }
 
+            $weight = max(0, (int) $row['weekly_minutes']);
+            $allWeightsZero = $allWeightsZero && $weight === 0;
+
             $slots[$row['user']->id] = [
                 'user' => $row['user'],
                 'charge' => $row['charge_minutes'],
+                'weight' => $weight,
                 'tickets' => $plans,
             ];
         }
+
+        if ($allWeightsZero) {
+            foreach ($slots as $id => $slot) {
+                $slots[$id]['weight'] = 1;
+            }
+        }
+
+        $ratio = static function (int $charge, int $weight): float {
+            if ($weight <= 0) {
+                return $charge > 0 ? PHP_FLOAT_MAX : 0.0;
+            }
+
+            return $charge / $weight;
+        };
 
         $suggestions = [];
         $movedTicketIds = [];
 
         for ($round = 0; $round < 3; $round++) {
             $maxId = null;
+
+            foreach ($slots as $id => $slot) {
+                if ($maxId === null || $ratio($slot['charge'], $slot['weight']) > $ratio($slots[$maxId]['charge'], $slots[$maxId]['weight'])) {
+                    $maxId = $id;
+                }
+            }
+
+            if ($maxId === null) {
+                break;
+            }
+
+            $currentMax = $ratio($slots[$maxId]['charge'], $slots[$maxId]['weight']);
             $minId = null;
 
             foreach ($slots as $id => $slot) {
-                if ($maxId === null || $slot['charge'] > $slots[$maxId]['charge']) {
-                    $maxId = $id;
+                if ($id === $maxId || $slot['weight'] <= 0) {
+                    continue;
                 }
 
-                if ($minId === null || $slot['charge'] < $slots[$minId]['charge']) {
+                if ($minId === null || $ratio($slot['charge'], $slot['weight']) < $ratio($slots[$minId]['charge'], $slots[$minId]['weight'])) {
                     $minId = $id;
                 }
             }
 
-            if ($maxId === null || $minId === null || $maxId === $minId) {
+            if ($minId === null) {
                 break;
             }
 
             $busiest = $slots[$maxId];
             $lightest = $slots[$minId];
 
-            if ($busiest['charge'] <= $lightest['charge']) {
+            if ($currentMax <= $ratio($lightest['charge'], $lightest['weight'])) {
                 break;
             }
 
             $bestIndex = null;
-            $bestScore = null;
+            $bestPeak = null;
 
             foreach ($busiest['tickets'] as $index => $plan) {
                 $minutes = $plan['minutes'];
@@ -419,25 +476,30 @@ class TicketPlanning
                     continue;
                 }
 
-                $fromAfter = $busiest['charge'] - $minutes;
+                $fromAfter = max(0, $busiest['charge'] - $minutes);
                 $toAfter = $lightest['charge'] + $minutes;
-                $afterCharges = [];
+                $newPeak = 0.0;
 
                 foreach ($slots as $id => $slot) {
-                    $afterCharges[$id] = $slot['charge'];
+                    $charge = $slot['charge'];
+
+                    if ($id === $maxId) {
+                        $charge = $fromAfter;
+                    }
+
+                    if ($id === $minId) {
+                        $charge = $toAfter;
+                    }
+
+                    $newPeak = max($newPeak, $ratio($charge, $slot['weight']));
                 }
 
-                $afterCharges[$maxId] = $fromAfter;
-                $afterCharges[$minId] = $toAfter;
-
-                if (max($afterCharges) >= $busiest['charge']) {
+                if ($newPeak >= $currentMax - 1e-9) {
                     continue;
                 }
 
-                $score = abs($fromAfter - $toAfter);
-
-                if ($bestScore === null || $score < $bestScore) {
-                    $bestScore = $score;
+                if ($bestPeak === null || $newPeak < $bestPeak - 1e-9) {
+                    $bestPeak = $newPeak;
                     $bestIndex = $index;
                 }
             }
@@ -448,6 +510,8 @@ class TicketPlanning
 
             $plan = $busiest['tickets'][$bestIndex];
             $minutes = $plan['minutes'];
+            $fromAfter = max(0, $busiest['charge'] - $minutes);
+            $toAfter = $lightest['charge'] + $minutes;
 
             $suggestions[] = [
                 'ticket' => $plan['ticket'],
@@ -456,16 +520,16 @@ class TicketPlanning
                 'ticket_minutes' => $minutes,
                 'from_before' => $busiest['charge'],
                 'to_before' => $lightest['charge'],
-                'from_after' => $busiest['charge'] - $minutes,
-                'to_after' => $lightest['charge'] + $minutes,
+                'from_after' => $fromAfter,
+                'to_after' => $toAfter,
             ];
 
             $movedTicketIds[$plan['ticket']->id] = true;
 
             unset($slots[$maxId]['tickets'][$bestIndex]);
             $slots[$maxId]['tickets'] = array_values($slots[$maxId]['tickets']);
-            $slots[$maxId]['charge'] -= $minutes;
-            $slots[$minId]['charge'] += $minutes;
+            $slots[$maxId]['charge'] = $fromAfter;
+            $slots[$minId]['charge'] = $toAfter;
             $slots[$minId]['tickets'][] = $plan;
         }
 

@@ -48,7 +48,10 @@ it('formats mileage and durations', function (): void {
         ->and(Format::duration(200))->toBe('3 h 20 min')
         ->and(Format::duration(1440))->toBe('1 jour')
         ->and(Format::duration(4380))->toBe('3 jours et 1 h')
-        ->and(Format::duration(-5))->toBe('0 min');
+        ->and(Format::duration(-5))->toBe('0 min')
+        ->and(Format::hours(2400))->toBe("40\u{00A0}h")
+        ->and(Format::hours(2250))->toBe("37,5\u{00A0}h")
+        ->and(Format::hours(-5))->toBe("0\u{00A0}h");
 });
 
 it('lists the five badge variants', function (): void {
