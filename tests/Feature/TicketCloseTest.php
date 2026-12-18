@@ -296,7 +296,6 @@ it('never treats a closed ticket as overdue, even when a threshold is configured
         ->withViewErrors([])
         ->get(route('admin:home'))
         ->assertOk()
-        ->assertViewHas('overdueCount', 0)
         ->assertDontSee('id="dashboard-overdue"', false);
 });
 

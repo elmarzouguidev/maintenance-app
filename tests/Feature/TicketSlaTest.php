@@ -15,7 +15,7 @@ use Spatie\Permission\Models\Role;
 /*
  * SLA and aging indicators: the time a ticket has spent in its current status compared with
  * the per-status thresholds of config/ticket-sla.php (App\Support\TicketSla), the overdue
- * highlight on the boards and dashboard, and the duration of every stage in the history.
+ * highlight on the boards, and the duration of every stage in the history.
  */
 
 uses(RefreshDatabase::class);
@@ -150,7 +150,7 @@ it('highlights overdue tickets on the delivery board', function () {
         ->assertSee('bg-status-danger-soft', false);
 });
 
-it('counts and lists overdue tickets on the dashboard', function () {
+it('keeps overdue tickets off the dashboard', function () {
     config()->set('ticket-sla.thresholds', [Status::A_REPARER => 24]);
     $admin = User::factory()->create();
     $admin->assignRole(Role::findOrCreate('SuperAdmin', 'admin'));
@@ -159,20 +159,16 @@ it('counts and lists overdue tickets on the dashboard', function () {
     $overdue = insertTicket($this->client->id, '1042', ['etat' => Etat::REPARABLE, 'status' => Status::A_REPARER]);
     ($this->addHistory)($overdue, Status::A_REPARER, '2026-12-10 09:00:00');
 
-    $fresh = insertTicket($this->client->id, '1043', ['etat' => Etat::REPARABLE, 'status' => Status::A_REPARER]);
-    ($this->addHistory)($fresh, Status::A_REPARER, '2026-12-12 09:00:00');
-
     Carbon::setTestNow('2026-12-12 12:00:00');
+
+    expect(TicketSla::overdueTickets())->toHaveCount(1);
 
     $this->actingAs($admin)
         ->withViewErrors([])
         ->get(route('admin:home'))
         ->assertOk()
-        ->assertSee('Tickets en retard')
-        ->assertSee('>1042<', false)
-        ->assertDontSee('>1043<', false)
-        ->assertSee('bg-status-danger-soft', false)
-        ->assertViewHas('overdueCount', 1);
+        ->assertDontSee('Tickets en retard')
+        ->assertDontSee('id="dashboard-overdue"', false);
 });
 
 it('shows the current stage SLA on the ticket and the stage durations in the history', function () {

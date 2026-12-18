@@ -25,7 +25,6 @@
         @if ($alertCount > 0)
             <x-admin.alert type="warning">
                 {{ $alertCount }} {{ $alertCount > 1 ? 'garanties actives arrivent' : 'garantie active arrive' }} à échéance dans les {{ $alertDays }} jours ou {{ $alertCount > 1 ? 'sont expirées' : 'est expirée' }}.
-                <a href="{{ route('admin:home') }}#dashboard-warranties" class="font-semibold underline hover:no-underline">Voir les alertes</a>
             </x-admin.alert>
         @endif
 

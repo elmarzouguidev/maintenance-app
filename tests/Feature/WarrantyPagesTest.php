@@ -389,22 +389,19 @@ it('shows the warranty states and counts the active warranties needing attention
         ->assertSee('2 garanties actives arrivent à échéance dans les 30 jours ou sont expirées.');
 });
 
-it('alerts the dashboard about active warranties that are expired or expiring soon', function () {
-    $due = makeWarranty('TCK-0042', now()->subDays(10)->format('Y-m-d'), now()->addDays(10)->format('Y-m-d'));
-    $invoice = attachWarrantyInvoice($due->ticket, 'FAC-00042');
-    makeWarranty('TCK-0099', now()->subDays(10)->format('Y-m-d'), now()->addDays(10)->format('Y-m-d'), ['notify_admin' => 0]);
-    makeWarranty('TCK-0100', now()->subDays(10)->format('Y-m-d'), now()->addDays(10)->format('Y-m-d'), ['active' => 0]);
+it('keeps warranty expiry alerts on the warranties page, not the dashboard', function () {
+    makeWarranty('TCK-0042', now()->subDays(10)->format('Y-m-d'), now()->addDays(10)->format('Y-m-d'));
 
     $this->withViewErrors([])
         ->get(route('admin:home'))
         ->assertOk()
-        ->assertSee('Garanties à échéance')
+        ->assertDontSee('Garanties à échéance')
+        ->assertDontSee('id="dashboard-warranties"', false);
+
+    $this->get(route('admin:warranty.index'))
+        ->assertOk()
         ->assertSee('TCK-0042')
-        ->assertDontSee('TCK-0099')
-        ->assertDontSee('TCK-0100')
-        ->assertSee('href="'.$due->ticket->url.'"', false)
-        ->assertSee('href="'.$invoice->url.'"', false)
-        ->assertSee('FAC-00042');
+        ->assertSee('1 garantie active arrive à échéance dans les 30 jours ou est expirée.');
 });
 
 it('derives the warranty state from its active flag and period', function () {
