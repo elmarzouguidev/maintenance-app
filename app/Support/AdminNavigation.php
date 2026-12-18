@@ -39,9 +39,9 @@ class AdminNavigation
         $activeKey = $this->activeKey($groups, trim($currentPath, '/'));
 
         return [
-            'navigation' => array_map(fn (array $group): array => [
+            'navigation' => array_map(fn(array $group): array => [
                 'label' => $group['label'],
-                'items' => array_map(fn (array $item): array => [
+                'items' => array_map(fn(array $item): array => [
                     'href' => $item['href'],
                     'label' => $item['label'],
                     'icon' => $item['icon'],
@@ -63,9 +63,9 @@ class AdminNavigation
         $delivers = $deliversAll || $user->can('ticket.delivery.browse');
         // Work permissions with checkPermissionTo: a SuperAdmin is not a technician.
         $hasOwnDiagnostics = $user->checkPermissionTo('diagnostic.assigned.browse') || $user->checkPermissionTo('diagnostic.manage_assigned');
-        $deliverableCount = $this->once(fn (): int => Ticket::query()->ticketsLivrable(! $deliversAll));
+        $deliverableCount = $this->once(fn(): int => Ticket::query()->ticketsLivrable(! $deliversAll));
 
-        $dashboardUrl = route('admin:home').'?appFilter[DateBetween]='.now()->startOfYear()->format('Y-m-d').','.now()->endOfYear()->format('Y-m-d').'&appFilter[GetCompany]=1&currentYear=true';
+        $dashboardUrl = route('admin:home') . '?appFilter[DateBetween]=' . now()->startOfYear()->format('Y-m-d') . ',' . now()->endOfYear()->format('Y-m-d') . '&appFilter[GetCompany]=1&currentYear=true';
 
         $groups = [
             ['label' => null, 'items' => [
@@ -82,11 +82,7 @@ class AdminNavigation
                 $user->can('client.browse') ? $this->item('clients', route('admin:clients.index'), __('navbar.clients'), 'users') : null,
                 $user->can('report.clients.browse') ? $this->item('client-report', route('commercial:reports.index'), 'Rapport clients', 'chart') : null,
             ]],
-            ['label' => 'Stock', 'items' => [
-                $user->can('stock.browse') ? $this->item('stock', route('admin:stock:home'), 'Stock', 'squares', alsoActiveUnder: ['app/stock']) : null,
-                $user->can('stock.movements.browse') ? $this->item('stock-movements', route('admin:stock:movements.index'), 'Mouvements de stock', 'arrows') : null,
-                $user->can('stock.categories.manage') ? $this->item('stock-categories', route('admin:stock:categories.index'), 'Catégories de stock', 'filter') : null,
-            ]],
+
             ['label' => 'Gestion des tickets', 'items' => [
                 $user->can('ticket.browse') ? $this->item('tickets', route('admin:tickets.list.old'), $this->withCount(__('navbar.tickets'), Ticket::query()->newTickets()), 'wrench', alsoActiveUnder: ['app/tickets']) : null,
                 $user->can('ticket.planning.browse') ? $this->item('planning', route('admin:tickets.planning'), 'Planning', 'calendar') : null,
@@ -99,6 +95,11 @@ class AdminNavigation
             ['label' => 'Rapports', 'items' => [
                 $user->can('report.browse') ? $this->item('reports', route('admin:rapports.index'), 'Liste', 'list') : null,
                 $user->can('report.edit') ? $this->item('report-editions', route('admin:rapports.editions.index'), 'Édition', 'pencil') : null,
+            ]],
+            ['label' => 'Stock', 'items' => [
+                $user->can('stock.browse') ? $this->item('stock', route('admin:stock:home'), 'Stock', 'squares', alsoActiveUnder: ['app/stock']) : null,
+                $user->can('stock.movements.browse') ? $this->item('stock-movements', route('admin:stock:movements.index'), 'Mouvements de stock', 'arrows') : null,
+                $user->can('stock.categories.manage') ? $this->item('stock-categories', route('admin:stock:categories.index'), 'Catégories de stock', 'filter') : null,
             ]],
             ['label' => __('Paramètres'), 'items' => [
                 $user->can('companies.browse') ? $this->item('companies', route('commercial:companies.index'), __('navbar.companies'), 'building') : null,
@@ -143,7 +144,7 @@ class AdminNavigation
         foreach ($groups as $group) {
             foreach ($group['items'] as $item) {
                 foreach ($item['paths'] as $path) {
-                    $matches = $currentPath === $path || (! $item['exact'] && str_starts_with($currentPath, $path.'/'));
+                    $matches = $currentPath === $path || (! $item['exact'] && str_starts_with($currentPath, $path . '/'));
 
                     if ($matches && strlen($path) > $longestMatch) {
                         $activeKey = $item['key'];
@@ -162,7 +163,7 @@ class AdminNavigation
      */
     private function bottomBar(array $groups, ?string $activeKey): array
     {
-        $items = collect($groups)->flatMap(fn (array $group): array => $group['items'])->keyBy('key');
+        $items = collect($groups)->flatMap(fn(array $group): array => $group['items'])->keyBy('key');
         $shortcuts = [];
 
         foreach (self::BOTTOM_BAR as $key => $shortLabel) {
@@ -201,7 +202,7 @@ class AdminNavigation
 
     private function withCount(string $label, int $count): string
     {
-        return $count > 0 ? $label.' ('.$count.')' : $label;
+        return $count > 0 ? $label . ' (' . $count . ')' : $label;
     }
 
     /**
