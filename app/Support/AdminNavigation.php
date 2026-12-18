@@ -89,6 +89,7 @@ class AdminNavigation
             ]],
             ['label' => 'Gestion des tickets', 'items' => [
                 $user->can('ticket.browse') ? $this->item('tickets', route('admin:tickets.list.old'), $this->withCount(__('navbar.tickets'), Ticket::query()->newTickets()), 'wrench', alsoActiveUnder: ['app/tickets']) : null,
+                $user->can('ticket.planning.browse') ? $this->item('planning', route('admin:tickets.planning'), 'Planning', 'calendar') : null,
                 $delivers ? $this->item('delivery', route('admin:tickets.livrable'), $this->withCount($deliversAll ? 'Livraison' : 'Prêt à la livraison', $deliverableCount()), 'truck') : null,
                 $hasOwnDiagnostics ? $this->item('technician-diagnostics', route('admin:diagnostic.index'), $this->withCount(__('navbar.diagnostic_tech'), Ticket::query()->newTicketsDiagnosticTech()), 'list') : null,
                 $user->can('diagnostic.browse')

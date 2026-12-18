@@ -92,7 +92,7 @@ it('shows every entry once to a SuperAdmin', function () {
         'Tableau de bord',
         'Devis', 'Factures', 'Avoirs', 'Règlements', 'Bon de commande', 'Bons de livraison', 'Fournisseurs', 'Clients', 'Rapport clients',
         'Stock', 'Mouvements de stock', 'Catégories de stock',
-        'Tickets', 'Livraison', 'Diagnostiques',
+        'Tickets', 'Planning', 'Livraison', 'Diagnostiques',
         'Liste', 'Édition',
         'Sociétés', 'Utilisateurs',
     ]);

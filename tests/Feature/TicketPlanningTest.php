@@ -1,0 +1,255 @@
+<?php
+
+use App\Constants\Status;
+use App\Models\Client;
+use App\Models\Ticket;
+use App\Models\User;
+use App\Support\AdminNavigation;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+
+/*
+ * Technician planning: assigned open tickets grouped by active technician, repair time from
+ * the status history, expected delivery date from the SLA threshold, workload suggestions and
+ * quick reassignment through the existing ticket reassignment endpoint.
+ */
+
+uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    useFakeViteServer();
+    insertTicketStatuses();
+
+    $this->client = Client::factory()->create(['entreprise' => 'Atlas Services'])->refresh();
+    $this->userId = User::factory()->create()->id;
+
+    $this->addHistory = fn (Ticket $ticket, int $statusId, string $startAt): int => DB::table('ticket_status')->insertGetId([
+        'status_id' => $statusId,
+        'ticket_id' => $ticket->id,
+        'user_id' => $this->userId,
+        'description' => 'Étape',
+        'start_at' => $startAt,
+        'ticket_stop' => false,
+        'created_at' => $startAt,
+        'updated_at' => $startAt,
+    ]);
+});
+
+afterEach(function () {
+    Carbon::setTestNow();
+});
+
+/**
+ * An active technician who receives tickets (ticket.work).
+ */
+function planningTechnician(string $nom, string $prenom): User
+{
+    return userWithPermissions(['ticket.work'], ['nom' => $nom, 'prenom' => $prenom, 'active' => true]);
+}
+
+it('ships the ticket.planning.browse permission ungranted', function () {
+    $permission = Permission::query()
+        ->where('name', 'ticket.planning.browse')
+        ->where('guard_name', 'admin')
+        ->first();
+
+    expect($permission)->not->toBeNull()
+        ->and($permission?->public_name)->toBe('Voir le planning des techniciens')
+        ->and(DB::table('model_has_permissions')->where('permission_id', $permission?->id)->exists())->toBeFalse()
+        ->and(DB::table('role_has_permissions')->where('permission_id', $permission?->id)->exists())->toBeFalse();
+});
+
+it('forbids the planning page without the ticket.planning.browse permission', function () {
+    $this->actingAs(userWithPermissions([]))
+        ->get(route('admin:tickets.planning'))
+        ->assertForbidden();
+});
+
+it('renders the planning board with technicians, loads, repair time and expected delivery dates', function () {
+    $planner = userWithPermissions(['ticket.planning.browse']);
+    $youssef = planningTechnician('Amrani', 'Youssef');
+    $salma = planningTechnician('Bennani', 'Salma');
+
+    $inRepair = insertTicket($this->client->id, '1042', [
+        'article' => 'Imprimante laser',
+        'status' => Status::EN_COURS_DE_REPARATION,
+        'user_id' => $youssef->id,
+        'created_at' => '2026-12-10 09:00:00',
+        'updated_at' => '2026-12-10 09:00:00',
+    ]);
+    ($this->addHistory)($inRepair, Status::NON_TRAITE, '2026-12-10 09:00:00');
+    ($this->addHistory)($inRepair, Status::EN_COURS_DE_REPARATION, '2026-12-11 09:00:00');
+
+    insertTicket($this->client->id, '1043', [
+        'article' => 'Photocopieur',
+        'status' => Status::A_REPARER,
+        'user_id' => $youssef->id,
+    ]);
+
+    $overdue = insertTicket($this->client->id, '1044', [
+        'article' => 'Scanner',
+        'status' => Status::NON_TRAITE,
+        'user_id' => $salma->id,
+        'created_at' => '2026-12-10 09:00:00',
+        'updated_at' => '2026-12-10 09:00:00',
+    ]);
+    ($this->addHistory)($overdue, Status::NON_TRAITE, '2026-12-10 09:00:00');
+
+    Carbon::setTestNow('2026-12-12 09:00:00');
+
+    $this->actingAs($planner)
+        ->get(route('admin:tickets.planning'))
+        ->assertOk()
+        ->assertSee('<title>Planning des techniciens - CASAMAINTENANCE</title>', false)
+        ->assertSee('Planning des techniciens')
+        ->assertSee('Amrani Youssef')
+        ->assertSee('Bennani Salma')
+        ->assertSee('1042')
+        ->assertSee('Atlas Services')
+        ->assertSee('Temps de réparation')
+        ->assertSee('1 jour')
+        ->assertSee('Livraison prévue')
+        ->assertSee('14/12/2026')
+        ->assertSee('En retard')
+        ->assertSee('Surchargé')
+        ->assertSee('Disponible')
+        ->assertSee('Rééquilibrage suggéré');
+});
+
+it('leaves out closed, returned, delivered and unassigned tickets', function () {
+    $planner = userWithPermissions(['ticket.planning.browse']);
+    $technician = planningTechnician('Amrani', 'Youssef');
+
+    insertTicket($this->client->id, '1042', ['article' => 'Ticket actif', 'status' => Status::A_REPARER, 'user_id' => $technician->id]);
+    insertTicket($this->client->id, '1043', ['article' => 'Ticket clôturé', 'status' => Status::CLOSED, 'user_id' => $technician->id]);
+    insertTicket($this->client->id, '1044', ['article' => 'Ticket livré', 'status' => Status::LIVRE, 'user_id' => $technician->id]);
+    insertTicket($this->client->id, '1045', ['article' => 'Ticket retourné', 'status' => Status::RETOUR_NON_REPARABLE, 'user_id' => $technician->id]);
+    insertTicket($this->client->id, '1046', ['article' => 'Ticket sans technicien', 'status' => Status::A_REPARER]);
+
+    $this->actingAs($planner)
+        ->get(route('admin:tickets.planning'))
+        ->assertOk()
+        ->assertSee('Ticket actif')
+        ->assertDontSee('Ticket clôturé')
+        ->assertDontSee('Ticket livré')
+        ->assertDontSee('Ticket retourné')
+        ->assertDontSee('Ticket sans technicien');
+});
+
+it('computes repair time from the repair stage and flags an overdue delivery date', function () {
+    config()->set('ticket-sla.thresholds', [Status::EN_COURS_DE_REPARATION => 24]);
+    $planner = userWithPermissions(['ticket.planning.browse']);
+    $technician = planningTechnician('Amrani', 'Youssef');
+
+    $ticket = insertTicket($this->client->id, '1042', [
+        'status' => Status::EN_COURS_DE_REPARATION,
+        'user_id' => $technician->id,
+        'created_at' => '2026-12-09 09:00:00',
+        'updated_at' => '2026-12-09 09:00:00',
+    ]);
+    ($this->addHistory)($ticket, Status::NON_TRAITE, '2026-12-09 09:00:00');
+    ($this->addHistory)($ticket, Status::EN_COURS_DE_REPARATION, '2026-12-11 09:00:00');
+    ($this->addHistory)($ticket, Status::EN_COURS_DE_REPARATION, '2026-12-11 10:00:00');
+
+    Carbon::setTestNow('2026-12-12 10:00:00');
+
+    $this->actingAs($planner)
+        ->get(route('admin:tickets.planning'))
+        ->assertOk()
+        ->assertSee('12/12/2026')
+        ->assertSee('1 jour et 1 h')
+        ->assertSee('En retard');
+});
+
+it('suggests a transfer from the busiest to the least-loaded technician and reassigns through the ticket action', function () {
+    $planner = userWithPermissions(['ticket.planning.browse', 'ticket.reassign']);
+    $youssef = planningTechnician('Amrani', 'Youssef');
+    $salma = planningTechnician('Bennani', 'Salma');
+
+    $toMove = insertTicket($this->client->id, '1042', ['status' => Status::EN_COURS_DE_REPARATION, 'user_id' => $youssef->id]);
+    insertTicket($this->client->id, '1043', ['status' => Status::EN_COURS_DE_REPARATION, 'user_id' => $youssef->id]);
+    insertTicket($this->client->id, '1044', ['status' => Status::A_REPARER, 'user_id' => $salma->id]);
+
+    $this->actingAs($planner)
+        ->get(route('admin:tickets.planning'))
+        ->assertOk()
+        ->assertSee('Rééquilibrage suggéré')
+        ->assertSee('Déplacer de')
+        ->assertSee('Amrani Youssef')
+        ->assertSee('Bennani Salma')
+        ->assertSee('action="'.route('admin:tickets.reassign', $toMove->uuid).'"', false)
+        ->assertSee('Rééquilibrage de charge depuis le planning');
+
+    $this->actingAs($planner)
+        ->from(route('admin:tickets.planning'))
+        ->post(route('admin:tickets.reassign', $toMove->uuid), [
+            'technicien_id' => $salma->id,
+            'reassignment_reason' => 'Rééquilibrage de charge depuis le planning',
+        ])
+        ->assertRedirect(route('admin:tickets.planning'))
+        ->assertSessionHas('success');
+
+    expect((int) $toMove->fresh()->user_id)->toBe($salma->id)
+        ->and(DB::table('ticket_status')->where('ticket_id', $toMove->id)->orderByDesc('id')->value('description'))
+        ->toContain('Bennani Salma');
+});
+
+it('keeps suggestions read-only without the ticket.reassign permission', function () {
+    $planner = userWithPermissions(['ticket.planning.browse']);
+    $youssef = planningTechnician('Amrani', 'Youssef');
+    $salma = planningTechnician('Bennani', 'Salma');
+
+    $ticket = insertTicket($this->client->id, '1042', ['status' => Status::EN_COURS_DE_REPARATION, 'user_id' => $youssef->id]);
+    insertTicket($this->client->id, '1043', ['status' => Status::EN_COURS_DE_REPARATION, 'user_id' => $youssef->id]);
+    insertTicket($this->client->id, '1044', ['status' => Status::A_REPARER, 'user_id' => $salma->id]);
+
+    $this->actingAs($planner)
+        ->get(route('admin:tickets.planning'))
+        ->assertOk()
+        ->assertSee('Rééquilibrage suggéré')
+        ->assertSee('Permission de réassignation requise pour déplacer un ticket.')
+        ->assertDontSee('action="'.route('admin:tickets.reassign', $ticket->uuid).'"', false)
+        ->assertDontSee('name="reassignment_reason"', false);
+});
+
+it('shows an empty state when there is no active technician and a column with no ticket for a technician', function () {
+    $planner = userWithPermissions(['ticket.planning.browse']);
+
+    $this->actingAs($planner)
+        ->get(route('admin:tickets.planning'))
+        ->assertOk()
+        ->assertSee('Aucun technicien actif');
+
+    planningTechnician('Bennani', 'Salma');
+
+    $this->actingAs($planner)
+        ->get(route('admin:tickets.planning'))
+        ->assertOk()
+        ->assertSee('Bennani Salma')
+        ->assertSee('Aucun ticket assigné.');
+});
+
+it('adds the planning entry to the navigation only for users allowed to browse it', function () {
+    $layout = app(AdminNavigation::class)->forUser(userWithPermissions(['ticket.planning.browse']), 'app/tickets/planning');
+    $items = collect($layout['navigation'])->flatMap(fn (array $group): array => $group['items']);
+
+    expect($items->pluck('label')->all())->toContain('Planning')
+        ->and($items->firstWhere('label', 'Planning')['active'])->toBeTrue();
+
+    $without = app(AdminNavigation::class)->forUser(userWithPermissions([]), 'app/tickets/planning');
+
+    expect(collect($without['navigation'])->flatMap(fn (array $group): array => $group['items'])->pluck('label')->all())
+        ->not->toContain('Planning');
+});
+
+it('lets a SuperAdmin open the planning page', function () {
+    $admin = User::factory()->create();
+    $admin->assignRole(Role::findOrCreate('SuperAdmin', 'admin'));
+
+    $this->actingAs($admin)
+        ->get(route('admin:tickets.planning'))
+        ->assertOk();
+});

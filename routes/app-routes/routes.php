@@ -10,6 +10,7 @@ use App\Http\Controllers\Administration\PDF\GenerateReportController;
 use App\Http\Controllers\Administration\Profil\ProfilController;
 use App\Http\Controllers\Administration\Reparation\ReparationController;
 use App\Http\Controllers\Administration\Ticket\TicketController;
+use App\Http\Controllers\Administration\Ticket\TicketPlanningController;
 use App\Http\Controllers\Administration\Warranty\WarrantyController;
 use App\Http\Controllers\Rapport\RapportController;
 use Illuminate\Support\Facades\Route;
@@ -37,6 +38,7 @@ Route::group(['prefix' => 'auth'], function () {
 
 Route::group(['prefix' => 'tickets'], function () {
     Route::get('/', [TicketController::class, 'index'])->can('ticket.browse')->name('tickets.list');
+    Route::get('/planning', [TicketPlanningController::class, 'index'])->can('ticket.planning.browse')->name('tickets.planning');
     Route::get('/create', [TicketController::class, 'create'])->can('ticket.create')->name('tickets.create');
     Route::post('/create', [TicketController::class, 'store'])->can('ticket.create')->name('tickets.createPost');
     Route::delete('/delete', [TicketController::class, 'delete'])->can('ticket.delete')->name('tickets.delete');
