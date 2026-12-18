@@ -2,7 +2,8 @@
     Technician planning: active technicians' workload overview (charge, overdue count and load),
     suggested transfers and a paginated board of assigned open tickets grouped by technician.
     Repair time comes from the status history; the expected delivery date is the current stage's
-    SLA deadline. Reassigning goes through the existing tickets.reassign endpoint and permission.
+    SLA deadline. Reassignment is inline: drag a ticket handle onto another technician or use the
+    quick-select form; both submit the existing tickets.reassign endpoint and permission.
 --}}
 @extends('layouts.admin')
 
@@ -144,7 +145,101 @@
                         : 'Aucun ticket ouvert n’est assigné aux techniciens actifs.');
             @endphp
 
-            <section id="planning-tickets" aria-labelledby="planning-tickets-title" class="space-y-4">
+            <section id="planning-tickets" aria-labelledby="planning-tickets-title" class="space-y-4"
+                @if ($canReassign)
+                    x-data="{
+                        draggingTicket: null,
+                        dragOverTechnician: null,
+                        submittingTicket: null,
+                        startDrag(ticketId, technicianId, event) {
+                            this.draggingTicket = { id: ticketId, from: technicianId };
+                            this.dragOverTechnician = null;
+                            this.submittingTicket = null;
+
+                            if (event.dataTransfer) {
+                                event.dataTransfer.effectAllowed = 'move';
+                                event.dataTransfer.setData('text/plain', String(ticketId));
+                            }
+                        },
+                        endDrag() {
+                            this.draggingTicket = null;
+                            this.dragOverTechnician = null;
+                        },
+                        canDrop(technicianId) {
+                            return this.draggingTicket !== null
+                                && this.draggingTicket.from !== technicianId
+                                && this.submittingTicket === null;
+                        },
+                        overTarget(technicianId, event) {
+                            if (! this.canDrop(technicianId)) {
+                                this.dragOverTechnician = null;
+                                return;
+                            }
+
+                            if (event.dataTransfer) {
+                                event.dataTransfer.dropEffect = 'move';
+                            }
+
+                            if (this.dragOverTechnician !== technicianId) {
+                                this.dragOverTechnician = technicianId;
+                            }
+                        },
+                        leaveTarget(technicianId, event) {
+                            if (this.dragOverTechnician !== technicianId) {
+                                return;
+                            }
+
+                            const next = event.relatedTarget;
+
+                            if (next instanceof Node && event.currentTarget.contains(next)) {
+                                return;
+                            }
+
+                            this.dragOverTechnician = null;
+                        },
+                        dropOn(technicianId) {
+                            if (! this.canDrop(technicianId)) {
+                                this.endDrag();
+                                return;
+                            }
+
+                            const ticketId = this.draggingTicket.id;
+                            this.endDrag();
+                            this.submitReassignment(ticketId, technicianId);
+                        },
+                        submitReassignment(ticketId, technicianId) {
+                            if (this.submittingTicket !== null) {
+                                return;
+                            }
+
+                            const form = document.getElementById('planning-reassign-' + ticketId);
+
+                            if (! form) {
+                                return;
+                            }
+
+                            const select = form.elements.namedItem('technicien_id');
+
+                            if (! select) {
+                                return;
+                            }
+
+                            select.value = String(technicianId);
+
+                            if (select.value !== String(technicianId)) {
+                                return;
+                            }
+
+                            this.submittingTicket = ticketId;
+
+                            if (typeof form.requestSubmit === 'function') {
+                                form.requestSubmit();
+                            } else {
+                                form.submit();
+                            }
+                        }
+                    }"
+                @endif>
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <h2 id="planning-tickets-title" class="admin-section-title">Tickets assignés</h2>
                     <p class="text-small text-fg-muted tabular-nums">
@@ -154,6 +249,34 @@
                         @endif
                     </p>
                 </div>
+
+                @if ($canReassign && $planning['groups'] !== [])
+                    <p class="text-small text-fg-muted">Glissez un ticket vers un autre technicien ou utilisez le sélecteur « Déplacer vers » pour le réaffecter.</p>
+
+                    <div x-show="draggingTicket !== null" x-cloak class="admin-card border-dashed p-4" aria-live="polite">
+                        <p class="text-small font-medium text-fg">Déposer le ticket sur un technicien</p>
+                        <div class="mt-3 flex flex-wrap gap-2">
+                            @foreach ($planning['technicians'] as $technician)
+                                @php
+                                    $targetTechnician = $technician['user'];
+                                @endphp
+                                <div data-planning-drop-target="{{ $targetTechnician->id }}"
+                                    @dragenter.prevent="overTarget({{ $targetTechnician->id }}, $event)"
+                                    @dragover.prevent="overTarget({{ $targetTechnician->id }}, $event)"
+                                    @dragleave="leaveTarget({{ $targetTechnician->id }}, $event)"
+                                    @drop.prevent="dropOn({{ $targetTechnician->id }})"
+                                    :class="dragOverTechnician === {{ $targetTechnician->id }}
+                                        ? 'border-accent bg-accent-soft text-accent-strong'
+                                        : (canDrop({{ $targetTechnician->id }})
+                                            ? 'border-line-strong bg-surface text-fg'
+                                            : 'border-line bg-surface-muted text-fg-muted opacity-60')"
+                                    class="inline-flex min-h-10 items-center rounded-control border px-3 text-small font-medium">
+                                    {{ $targetTechnician->full_name }}
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
 
                 @if ($planning['groups'] === [])
                     <div class="admin-card">
@@ -171,7 +294,18 @@
                                     ->all();
                             @endphp
 
-                            <section aria-labelledby="planning-tech-{{ $technician->id }}" class="space-y-3">
+                            <section aria-labelledby="planning-tech-{{ $technician->id }}" data-planning-drop-group="{{ $technician->id }}" class="space-y-3"
+                                @if ($canReassign)
+                                    @dragenter.prevent="overTarget({{ $technician->id }}, $event)"
+                                    @dragover.prevent="overTarget({{ $technician->id }}, $event)"
+                                    @dragleave="leaveTarget({{ $technician->id }}, $event)"
+                                    @drop.prevent="dropOn({{ $technician->id }})"
+                                    :class="dragOverTechnician === {{ $technician->id }}
+                                        ? 'rounded-panel outline-2 outline-offset-4 outline-accent'
+                                        : (canDrop({{ $technician->id }})
+                                            ? 'rounded-panel outline-1 outline-offset-4 outline-dashed outline-line-strong'
+                                            : '')"
+                                @endif>
                                 <div class="flex flex-wrap items-start justify-between gap-2">
                                     <div class="min-w-0">
                                         <h3 id="planning-tech-{{ $technician->id }}" class="admin-section-title">{{ $technician->full_name }}</h3>
@@ -187,16 +321,30 @@
                                     <x-admin.badge :variant="$loadVariant($group['load'])">{{ $group['load_label'] }}</x-admin.badge>
                                 </div>
 
-                                <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                                <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3 ">
                                     @foreach ($group['tickets'] as $plan)
                                         @php
                                             $ticket = $plan['ticket'];
+                                            $canMove = $canReassign && $targets !== [];
                                         @endphp
-                                        <article class="min-w-0 space-y-2 rounded-control border border-line p-3">
-                                            <div class="flex flex-wrap items-start justify-between gap-2">
-                                                <div class="min-w-0">
-                                                    <a href="{{ $ticket->url }}" class="font-medium tabular-nums text-accent hover:underline focus-visible:outline-2 focus-visible:outline-focus">{{ $ticket->code }}</a>
-                                                    <p class="truncate text-small text-fg-muted">{{ optional($ticket->client)->entreprise }}</p>
+                                        <article class="min-w-0 space-y-2 rounded-control border border-line p-3 bg-accent-soft"
+                                            @if ($canMove)
+                                                :class="draggingTicket && draggingTicket.id === {{ $ticket->id }} ? 'opacity-60' : ''"
+                                            @endif>
+                                            <div class="flex items-start justify-between gap-2">
+                                                <div class="flex min-w-0 items-start gap-2">
+                                                    @if ($canMove)
+                                                        <span data-planning-drag-handle="{{ $ticket->id }}" draggable="true" title="Glisser pour réaffecter" aria-hidden="true"
+                                                            @dragstart="startDrag({{ $ticket->id }}, {{ $technician->id }}, $event)"
+                                                            @dragend="endDrag()"
+                                                            class="inline-flex size-8 shrink-0 cursor-grab items-center justify-center rounded-control border border-line bg-surface text-fg-muted hover:bg-surface-muted active:cursor-grabbing">
+                                                            <x-admin.icon name="arrows" class="size-4" />
+                                                        </span>
+                                                    @endif
+                                                    <div class="min-w-0">
+                                                        <a href="{{ $ticket->url }}" class="font-medium tabular-nums text-accent hover:underline focus-visible:outline-2 focus-visible:outline-focus">{{ $ticket->code }}</a>
+                                                        <p class="truncate text-small text-fg-muted">{{ optional($ticket->client)->entreprise }}</p>
+                                                    </div>
                                                 </div>
                                                 <x-tickets.status-badge :ticket="$ticket" />
                                             </div>
@@ -225,16 +373,17 @@
                                                 </div>
                                             </dl>
 
-                                            @if ($canReassign && $targets !== [])
-                                                <details class="group">
-                                                    <summary class="inline-flex cursor-pointer items-center gap-1 rounded-control text-small font-medium text-accent hover:underline focus-visible:outline-2 focus-visible:outline-focus">Déplacer</summary>
-                                                    <form method="POST" action="{{ route('admin:tickets.reassign', $ticket->uuid) }}" class="mt-3 grid gap-3">
-                                                        @csrf
-                                                        <input type="hidden" name="reassignment_reason" value="Rééquilibrage de charge depuis le planning">
-                                                        <x-admin.form-select name="technicien_id" id="planning-move-{{ $ticket->id }}" label="Nouveau technicien" :options="$targets" placeholder="Choisir un technicien" required />
-                                                        <x-admin.button type="submit" size="sm" variant="secondary" icon="arrows">Déplacer le ticket</x-admin.button>
-                                                    </form>
-                                                </details>
+                                            @if ($canMove)
+                                                <form id="planning-reassign-{{ $ticket->id }}"
+                                                    method="POST"
+                                                    action="{{ route('admin:tickets.reassign', $ticket->uuid) }}"
+                                                    class="flex flex-wrap items-end gap-2 border-t border-line pt-3"
+                                                    @submit="submittingTicket = {{ $ticket->id }}">
+                                                    @csrf
+                                                    <input type="hidden" name="reassignment_reason" value="Rééquilibrage de charge depuis le planning">
+                                                    <x-admin.form-select name="technicien_id" :id="'planning-move-'.$ticket->id" label="Déplacer vers" :options="$targets" placeholder="Choisir un technicien" required class="min-w-40 flex-1" />
+                                                    <x-admin.button type="submit" size="sm" variant="secondary" icon="arrows" x-bind:disabled="submittingTicket === {{ $ticket->id }}">Déplacer le ticket</x-admin.button>
+                                                </form>
                                             @endif
                                         </article>
                                     @endforeach

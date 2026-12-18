@@ -199,6 +199,29 @@ it('suggests a transfer from the busiest to the least-loaded technician and reas
         ->toContain('Bennani Salma');
 });
 
+it('renders inline drag-and-drop and quick-select reassignment controls for permitted planners', function () {
+    $planner = userWithPermissions(['ticket.planning.browse', 'ticket.reassign']);
+    $youssef = planningTechnician('Amrani', 'Youssef');
+    $salma = planningTechnician('Bennani', 'Salma');
+
+    $ticket = insertTicket($this->client->id, '1042', ['status' => Status::A_REPARER, 'user_id' => $youssef->id]);
+    insertTicket($this->client->id, '1043', ['status' => Status::A_REPARER, 'user_id' => $salma->id]);
+
+    $this->actingAs($planner)
+        ->get(route('admin:tickets.planning'))
+        ->assertOk()
+        ->assertSee('Glissez un ticket vers un autre technicien')
+        ->assertSee('data-planning-drag-handle="'.$ticket->id.'"', false)
+        ->assertSee('data-planning-drop-group="'.$salma->id.'"', false)
+        ->assertSee('data-planning-drop-target="'.$salma->id.'"', false)
+        ->assertSee('id="planning-reassign-'.$ticket->id.'"', false)
+        ->assertSee('id="planning-move-'.$ticket->id.'"', false)
+        ->assertSee('action="'.route('admin:tickets.reassign', $ticket->uuid).'"', false)
+        ->assertSee('name="reassignment_reason" value="Rééquilibrage de charge depuis le planning"', false)
+        ->assertSee('startDrag('.$ticket->id, false)
+        ->assertSee('dropOn('.$salma->id.')', false);
+});
+
 it('keeps suggestions read-only without the ticket.reassign permission', function () {
     $planner = userWithPermissions(['ticket.planning.browse']);
     $youssef = planningTechnician('Amrani', 'Youssef');
@@ -214,7 +237,11 @@ it('keeps suggestions read-only without the ticket.reassign permission', functio
         ->assertSee('Rééquilibrage suggéré')
         ->assertSee('Permission de réassignation requise pour déplacer un ticket.')
         ->assertDontSee('action="'.route('admin:tickets.reassign', $ticket->uuid).'"', false)
-        ->assertDontSee('name="reassignment_reason"', false);
+        ->assertDontSee('name="reassignment_reason"', false)
+        ->assertDontSee('data-planning-drag-handle', false)
+        ->assertDontSee('data-planning-drop-group', false)
+        ->assertDontSee('data-planning-drop-target', false)
+        ->assertDontSee('id="planning-reassign-', false);
 });
 
 it('shows an empty state when there is no active technician and a column with no ticket for a technician', function () {
