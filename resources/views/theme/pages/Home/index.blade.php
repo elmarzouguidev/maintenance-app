@@ -66,6 +66,9 @@
         <x-admin.stats-grid>
             <x-admin.stats-card title="Nouveaux tickets" :value="$ticketsLast" icon="inbox" variant="warning" href="{{ route('admin:tickets.list') }}" />
             <x-admin.stats-card title="Prêts à livrer" :value="$ticketsPret" icon="truck" variant="success" href="{{ route('admin:tickets.livrable') }}" />
+            @if ($warrantyAlertsCount > 0)
+                <x-admin.stats-card title="Garanties à échéance" :value="$warrantyAlertsCount" icon="shield" variant="warning" href="{{ route('admin:warranty.index') }}" />
+            @endif
             @if ($isManager)
                 <x-admin.stats-card title="Tickets à facturer" :value="$tickets" icon="banknotes" variant="info" href="{{ route('admin:tickets.invoiceable') }}" />
                 <x-admin.stats-card title="Tickets au total" :value="$ticketsCount" icon="list" variant="neutral" href="{{ route('admin:tickets.list.old') }}" />

@@ -14,6 +14,7 @@ use App\Models\Finance\Invoice;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Models\Utilities\Delivery;
+use App\Models\Utilities\Warranty;
 use App\Repositories\Client\ClientInterface;
 use App\Support\DeliveryBoard;
 use App\Support\TicketBoard;
@@ -146,6 +147,10 @@ class DashboardController extends Controller
 
         [$topFrom, $topTo, $topClients] = $this->topClients();
 
+        $warrantyAlertsCount = auth()->user()->can('warranty.browse')
+            ? Warranty::query()->needingAttention()->count()
+            : 0;
+
         return view(
             'theme.pages.Home.index',
             compact(
@@ -153,6 +158,7 @@ class DashboardController extends Controller
                 'ticketsCount',
                 'ticketsLast',
                 'ticketsPret',
+                'warrantyAlertsCount',
                 'latest',
                 'chiffreAff',
                 'chiffreAffTTC',

@@ -389,19 +389,25 @@ it('shows the warranty states and counts the active warranties needing attention
         ->assertSee('2 garanties actives arrivent à échéance dans les 30 jours ou sont expirées.');
 });
 
-it('keeps warranty expiry alerts on the warranties page, not the dashboard', function () {
+it('shows the warranty expiry count on the dashboard card to users who can browse warranties', function () {
     makeWarranty('TCK-0042', now()->subDays(10)->format('Y-m-d'), now()->addDays(10)->format('Y-m-d'));
+    makeWarranty('TCK-0099', now()->subDays(10)->format('Y-m-d'), now()->addDays(10)->format('Y-m-d'), ['notify_admin' => 0]);
+    makeWarranty('TCK-0100', now()->subDays(10)->format('Y-m-d'), now()->addDays(10)->format('Y-m-d'), ['active' => 0]);
 
     $this->withViewErrors([])
         ->get(route('admin:home'))
         ->assertOk()
-        ->assertDontSee('Garanties à échéance')
+        ->assertSee('Garanties à échéance')
+        ->assertSee('href="'.route('admin:warranty.index').'"', false)
+        ->assertViewHas('warrantyAlertsCount', 1)
         ->assertDontSee('id="dashboard-warranties"', false);
 
-    $this->get(route('admin:warranty.index'))
+    $this->actingAs(userWithPermissions([]))
+        ->withViewErrors([])
+        ->get(route('admin:home'))
         ->assertOk()
-        ->assertSee('TCK-0042')
-        ->assertSee('1 garantie active arrive à échéance dans les 30 jours ou est expirée.');
+        ->assertDontSee('Garanties à échéance')
+        ->assertViewHas('warrantyAlertsCount', 0);
 });
 
 it('derives the warranty state from its active flag and period', function () {
