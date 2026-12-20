@@ -1,4 +1,3 @@
-
 name: Deployment to the Website
 
 on:
@@ -42,9 +41,3 @@ jobs:
           server: ${{ secrets.FTP_SERVER_CASA }}
           username: ${{ secrets.FTP_USERNAME_CASA }}
           password: ${{ secrets.FTP_PASSWORD_CASA }}
-          exclude: |
-            **/.git*
-            **/.git*/**
-            **/node_modules/**
-            **/.env
-            **/.env.*
