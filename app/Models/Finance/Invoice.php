@@ -3,6 +3,7 @@
 namespace App\Models\Finance;
 
 use App\Models\Client;
+use App\Models\Scopes\HasSearch;
 use App\Models\Ticket;
 use App\Models\Utilities\History;
 use App\Scopes\DefaultCompanyTrait;
@@ -17,12 +18,13 @@ use Illuminate\Support\Carbon;
 
 class Invoice extends Model
 {
-    use HasFactory;
-    use UuidGenerator;
-    use GetModelByUuid;
     use DefaultCompanyTrait;
+    use GetModelByUuid;
+    use HasFactory;
+    use HasSearch;
+    use UuidGenerator;
 
-    //use SoftDeletes;
+    // use SoftDeletes;
 
     protected $fillable = [
         'status',
@@ -39,14 +41,20 @@ class Invoice extends Model
         'ht_price_remise',
     ];
 
-    // protected $dates = ['due_date'];
-
-    protected $casts = [
-        'due_date' => 'date:Y-m-d',
-        'invoice_date' => 'date:Y-m-d',
-        'is_send' => 'boolean',
-        'remise_fix' => 'boolean',
-    ];
+    /**
+     * The attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'due_date' => 'date:Y-m-d',
+            'invoice_date' => 'date:Y-m-d',
+            'is_send' => 'boolean',
+            'remise_fix' => 'boolean',
+        ];
+    }
 
     public function avoir()
     {
@@ -61,11 +69,6 @@ class Invoice extends Model
     public function client()
     {
         return $this->belongsTo(Client::class);
-    }
-
-    public function ticket()
-    {
-        return $this->belongsTo(Ticket::class)->withDefault();
     }
 
     public function tickets()
@@ -100,7 +103,7 @@ class Invoice extends Model
 
     public function getConditionAttribute()
     {
-        //dd($this->condition_general);
+        // dd($this->condition_general);
         return str_replace('<br />', "\n", $this->attributes['condition_general']);
     }
 
@@ -182,14 +185,14 @@ class Invoice extends Model
 
     public function scopeFiltersCompanies(Builder $query, $company)
     {
-        //$company = Company::whereUuid($company)->firstOrFail()->id;
+        // $company = Company::whereUuid($company)->firstOrFail()->id;
 
         return $query->where('company_id', $company);
     }
 
     public function scopeFiltersClients(Builder $query, $client)
     {
-        //$company = Company::whereUuid($company)->firstOrFail()->id;
+        // $company = Company::whereUuid($company)->firstOrFail()->id;
 
         return $query->where('client_id', $client);
     }
@@ -211,7 +214,7 @@ class Invoice extends Model
 
     public function scopeFiltersPeriods(Builder $query, $period): Builder
     {
-        //dd($period,"dd");
+        // dd($period,"dd");
         if ($period == 1) {
             return $query->whereBetween(
                 'invoice_date',
@@ -293,5 +296,15 @@ class Invoice extends Model
 
             $model->full_number = $model->company?->prefix_invoice.$invoiceCode;
         });
+    }
+
+    /**
+     * The list search (HasSearch): number, BC, BL, client or ticket.
+     *
+     * @return list<string>
+     */
+    protected function searchColumns(): array
+    {
+        return ['full_number', 'code', 'bc_code', 'bl_code', 'client.entreprise', 'tickets.code'];
     }
 }

@@ -6,15 +6,20 @@ use App\Http\Controllers\Controller;
 use Illuminate\Foundation\Auth\AuthenticatesUsers;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Auth;
 
-class AuthController extends Controller
+class AuthController extends Controller implements HasMiddleware
 {
     use AuthenticatesUsers;
 
-    public function __construct()
+    /**
+     * @return list<Middleware>
+     */
+    public static function middleware(): array
     {
-        $this->middleware('guest')->except('logout');
+        return [new Middleware('guest', except: ['logout'])];
     }
 
     public function loginForm()

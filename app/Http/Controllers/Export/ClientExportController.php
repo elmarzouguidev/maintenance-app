@@ -30,7 +30,7 @@ class ClientExportController extends Controller
     {
         $disk = (object) validator($request->route()->parameters(), [
 
-            'disk' => ['required', new StoreToDisk()],
+            'disk' => ['required', new StoreToDisk],
 
         ])->validate();
 

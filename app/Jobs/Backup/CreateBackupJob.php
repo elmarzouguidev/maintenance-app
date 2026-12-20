@@ -13,10 +13,10 @@ use Spatie\Backup\Tasks\Backup\BackupJobFactory;
 
 class CreateBackupJob implements ShouldQueue
 {
-    use Queueable;
     use Dispatchable;
-    use SerializesModels;
     use InteractsWithQueue;
+    use Queueable;
+    use SerializesModels;
 
     /**
      * @return void

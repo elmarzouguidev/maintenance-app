@@ -8,9 +8,7 @@ use Mpdf\Output\Destination;
 
 class PdfDocument
 {
-    public function __construct(private readonly Mpdf $pdf)
-    {
-    }
+    public function __construct(private readonly Mpdf $pdf) {}
 
     public function output(): string
     {

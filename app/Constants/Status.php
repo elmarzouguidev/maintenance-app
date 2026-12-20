@@ -30,6 +30,8 @@ class Status
 
     public const LIVRE = 13;
 
+    public const CLOSED = 14;
+
     public const TICKET_STATUS = [
         'non-traite' => 1,
         'en-cours-de-diagnostic' => 2,
@@ -44,5 +46,6 @@ class Status
         'pret-a-etre-livre' => 11,
         'pret-a-etre-facture' => 12,
         'livre' => 13,
+        'closed' => 14,
     ];
 }

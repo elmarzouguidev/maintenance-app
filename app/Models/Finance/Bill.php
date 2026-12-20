@@ -3,6 +3,7 @@
 namespace App\Models\Finance;
 
 use App\Models\Client;
+use App\Models\Scopes\HasSearch;
 use App\Scopes\DefaultCompanyTrait;
 use App\Traits\GetModelByUuid;
 use App\Traits\UuidGenerator;
@@ -13,10 +14,11 @@ use Illuminate\Support\Carbon;
 
 class Bill extends Model
 {
-    use HasFactory;
-    use UuidGenerator;
-    use GetModelByUuid;
     use DefaultCompanyTrait;
+    use GetModelByUuid;
+    use HasFactory;
+    use HasSearch;
+    use UuidGenerator;
 
     protected $fillable = [
         'bill_date',
@@ -32,9 +34,17 @@ class Bill extends Model
         'added_by',
     ];
 
-    protected $casts = [
-        'bill_date' => 'date:Y-m-d',
-    ];
+    /**
+     * The attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'bill_date' => 'date:Y-m-d',
+        ];
+    }
 
     public function billable()
     {
@@ -83,7 +93,7 @@ class Bill extends Model
 
     public function scopeFiltersCompanies(Builder $query, $company)
     {
-        //$company = Company::whereUuid($company)->firstOrFail()->id;
+        // $company = Company::whereUuid($company)->firstOrFail()->id;
 
         return $query->where('company_id', $company);
     }
@@ -114,7 +124,7 @@ class Bill extends Model
 
     public function scopeFiltersPeriods(Builder $query, $period): Builder
     {
-        //dd($period,"dd");
+        // dd($period,"dd");
         if ($period == 1) {
             return $query->whereBetween(
                 'bill_date',
@@ -151,6 +161,7 @@ class Bill extends Model
                 ]
             );
         }
+
         return $query;
     }
 
@@ -167,5 +178,15 @@ class Bill extends Model
             $model->code = str_pad($number, 5, 0, STR_PAD_LEFT);
             $model->full_number = 'REGL-'.str_pad($number, 5, 0, STR_PAD_LEFT);
         });
+    }
+
+    /**
+     * The list search (HasSearch): number, reference, invoice number or the invoice's client.
+     *
+     * @return list<string>
+     */
+    protected function searchColumns(): array
+    {
+        return ['full_number', 'code', 'reference', 'invoice.full_number', 'invoice.client.entreprise'];
     }
 }

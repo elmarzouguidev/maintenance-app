@@ -1,5 +1,7 @@
 <?php
 
+use App\Constants\Status;
+
 return [
 
     'notifications' => [
@@ -23,42 +25,45 @@ return [
     ],*/
 
     'statuses' => [
-        \App\Constants\Status::NON_TRAITE => 'Non traité',
-        \App\Constants\Status::EN_COURS_DE_DIAGNOSTIC => 'En cours de diagnostic',
-        \App\Constants\Status::EN_COURS_DE_REPARATION => 'En cours de réparation',
-        \App\Constants\Status::RETOUR_NON_REPARABLE => 'Non réparable',
-        \App\Constants\Status::RETOUR_DEVIS_NON_CONFIRME => 'Devis refusé',
-        \App\Constants\Status::RETOUR_LIVRE => 'Retour livré',
-        \App\Constants\Status::EN_ATTENTE_DE_DEVIS => 'En attente de devis',
-        \App\Constants\Status::EN_ATTENTE_DE_BON_DE_COMMAND => 'En attente de bon de command',
-        \App\Constants\Status::DEVIS_CONFIRME => 'Devis Confirmé',
-        \App\Constants\Status::A_REPARER => 'confirmation de réparation',
-        \App\Constants\Status::PRET_A_ETRE_LIVRE => 'Prêt à être livré',
-        \App\Constants\Status::PRET_A_ETRE_FACTURE => 'Prêt à être Facturé',
-        \App\Constants\Status::LIVRE => 'Livré',
+        Status::NON_TRAITE => 'Non traité',
+        Status::EN_COURS_DE_DIAGNOSTIC => 'En cours de diagnostic',
+        Status::EN_COURS_DE_REPARATION => 'En cours de réparation',
+        Status::RETOUR_NON_REPARABLE => 'Non réparable',
+        Status::RETOUR_DEVIS_NON_CONFIRME => 'Devis refusé',
+        Status::RETOUR_LIVRE => 'Retour livré',
+        Status::EN_ATTENTE_DE_DEVIS => 'En attente de devis',
+        Status::EN_ATTENTE_DE_BON_DE_COMMAND => 'En attente de bon de command',
+        Status::DEVIS_CONFIRME => 'Devis Confirmé',
+        Status::A_REPARER => 'confirmation de réparation',
+        Status::PRET_A_ETRE_LIVRE => 'Prêt à être livré',
+        Status::PRET_A_ETRE_FACTURE => 'Prêt à être Facturé',
+        Status::LIVRE => 'Livré',
+        Status::CLOSED => 'Clôturé',
     ],
 
     'history' => [
-        \App\Constants\Status::NON_TRAITE => ':user ajouter le Ticket',
-        \App\Constants\Status::EN_COURS_DE_DIAGNOSTIC => ':user a commencer le diagnostique du ticket ...',
-        \App\Constants\Status::EN_ATTENTE_DE_DEVIS => ':user a terminé le diagnostique et envoyer le ticket pour reponse de devis ',
-        \App\Constants\Status::EN_ATTENTE_DE_BON_DE_COMMAND => ':user a envoyer le devis n :number en attendant le bon de commande',
-        \App\Constants\Status::A_REPARER => ':user a confirmer la réparation du ticket ...',
-        \App\Constants\Status::RETOUR_DEVIS_NON_CONFIRME => ':user a décliner la réparation du ticket ... pour refus du devis',
+        Status::NON_TRAITE => ':user ajouter le Ticket',
+        Status::EN_COURS_DE_DIAGNOSTIC => ':user a commencer le diagnostique du ticket ...',
+        Status::EN_ATTENTE_DE_DEVIS => ':user a terminé le diagnostique et envoyer le ticket pour reponse de devis ',
+        Status::EN_ATTENTE_DE_BON_DE_COMMAND => ':user a envoyer le devis n :number en attendant le bon de commande',
+        Status::A_REPARER => ':user a confirmer la réparation du ticket ...',
+        Status::RETOUR_DEVIS_NON_CONFIRME => ':user a décliner la réparation du ticket ... pour refus du devis',
 
-        \App\Constants\Status::DEVIS_CONFIRME => ':user mentionner que  le devis accepté, commencer la réparation',
+        Status::DEVIS_CONFIRME => ':user mentionner que  le devis accepté, commencer la réparation',
 
-        \App\Constants\Status::RETOUR_NON_REPARABLE => ':user mentionner que le ticket .... n\'est pas reparable',
+        Status::RETOUR_NON_REPARABLE => ':user mentionner que le ticket .... n\'est pas reparable',
 
-        \App\Constants\Status::EN_COURS_DE_REPARATION => ':user a commencé la réparation du ticket',
+        Status::EN_COURS_DE_REPARATION => ':user a commencé la réparation du ticket',
 
-        \App\Constants\Status::PRET_A_ETRE_LIVRE => ':user a finaliser la réparation du ticket .... , il est pret a etre livre',
+        Status::PRET_A_ETRE_LIVRE => ':user a finaliser la réparation du ticket .... , il est pret a etre livre',
 
-        \App\Constants\Status::PRET_A_ETRE_FACTURE => 'Le produit Prêt à être Facturé',
+        Status::PRET_A_ETRE_FACTURE => 'Le produit Prêt à être Facturé',
 
-        \App\Constants\Status::RETOUR_LIVRE => ':user a livré le produit',
+        Status::RETOUR_LIVRE => ':user a livré le produit',
 
-        \App\Constants\Status::LIVRE => 'Le produit a été Livé par :user',
+        Status::LIVRE => 'Le produit a été Livé par :user',
+
+        Status::CLOSED => ':user a clôturé le ticket',
 
         /********************************************************************************/
         'rediger_le_rapport' => ':user a rédiger le rapport de diagnostic',

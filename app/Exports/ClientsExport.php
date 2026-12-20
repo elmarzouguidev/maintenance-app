@@ -13,7 +13,7 @@ use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithProperties;
 use Maatwebsite\Excel\Events\AfterSheet;
 
-class ClientsExport implements FromQuery, WithHeadings, WithColumnWidths, WithProperties, ShouldAutoSize, WithEvents
+class ClientsExport implements FromQuery, ShouldAutoSize, WithColumnWidths, WithEvents, WithHeadings, WithProperties
 {
     use Exportable;
 
@@ -64,14 +64,14 @@ class ClientsExport implements FromQuery, WithHeadings, WithColumnWidths, WithPr
     public function query(): Builder
     {
         // dd($this->colums,'from here');
-        //if($this->ville){
-        //dd('yes in query ville');
+        // if($this->ville){
+        // dd('yes in query ville');
         return Client::query()
             ->select(['id', 'code', 'entreprise', 'contact', 'telephone', 'email', 'addresse', 'rc', 'ice'])
             ->orderBy('id');
-        //->where('ville', $this->colums);
+        // ->where('ville', $this->colums);
         // $ook =  $dataa->unique('cnicode');
-        //->where('ville', $this->colums);
+        // ->where('ville', $this->colums);
         //  return $ook;
 
         // }

@@ -25,8 +25,9 @@ class AdminPermissionFormRequest extends FormRequest
     {
         return [
 
-            'permissions' => ['array', 'required'],
+            'permissions' => ['nullable', 'array'],
             'permissions.*' => ['required', 'string', 'exists:permissions,name'],
+            'super_admin' => ['nullable', 'boolean'],
         ];
     }
 }

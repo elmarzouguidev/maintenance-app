@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use App\Filters\QueryFilters\Active;
+use App\Filters\QueryFilters\MaxCount;
+use App\Filters\QueryFilters\Sort;
 use App\Traits\UuidGenerator;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -22,9 +25,17 @@ class Category extends Model
         'active',
     ];
 
-    protected $casts = [
-        'active' => 'boolean',
-    ];
+    /**
+     * The attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'active' => 'boolean',
+        ];
+    }
 
     public function clients()
     {
@@ -33,7 +44,7 @@ class Category extends Model
 
     public function getIsPublishedAttribute()
     {
-        return  $this->attributes['is_published'] ? 'Oui' : 'Non';
+        return $this->attributes['is_published'] ? 'Oui' : 'Non';
     }
 
     public static function allCategories()
@@ -41,9 +52,9 @@ class Category extends Model
         $categories = app(Pipeline::class)
             ->send(self::query())
             ->through([
-                \App\Filters\QueryFilters\Active::class,
-                \App\Filters\QueryFilters\Sort::class,
-                \App\Filters\QueryFilters\MaxCount::class,
+                Active::class,
+                Sort::class,
+                MaxCount::class,
             ])
             ->thenReturn()
             ->paginate(2);

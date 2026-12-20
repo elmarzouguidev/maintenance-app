@@ -15,6 +15,9 @@ use App\Models\User;
 use App\Repositories\Client\ClientInterface;
 use App\Repositories\Ticket\TicketInterface;
 use App\Settings\TicketSettings;
+use App\Support\ListSearch;
+use App\Support\TicketSla;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -25,88 +28,78 @@ use Spatie\QueryBuilder\QueryBuilder;
 
 class TicketController extends Controller
 {
+    private const TICKETS_PER_PAGE = 30;
+
+    /**
+     * The new tickets (not diagnosed, not handled), newest first; with appFilter[...] filters,
+     * every ticket the filters match, as before. The search (?q=, Ticket::searchColumns())
+     * narrows either list. Paginated.
+     */
     public function index(Request $request)
     {
-        if (request()->has('appFilter') && request()->filled('appFilter')) {
-            $tickets = QueryBuilder::for(app(TicketInterface::class)->__instance())
-                ->allowedFilters(
-                    AllowedFilter::scope('GetStartDate', 'filters_start_date'),
-                    AllowedFilter::scope('GetEndDate', 'filters_end_date'),
-                    AllowedFilter::scope('GetStatus', 'filters_status'),
-                    AllowedFilter::scope('GetClient', 'filters_client'),
-                    AllowedFilter::scope('GetEtat', 'filters_etat'),
-                    AllowedFilter::scope('GetRetour', 'filters_retour'),
-                    AllowedFilter::scope('GetPeriod', 'filters_periods'),
+        $search = ListSearch::term();
+        $filtered = $request->has('appFilter') && $request->filled('appFilter');
 
-                )
-                ->with(['client:id,uuid,entreprise', 'technicien:id,nom,prenom'])
-                ->withCount('technicien')
-                ->latest()->get();
-            //->paginate(20)
-            //->appends(request()->query());
-        } else {
-            $tickets = app(TicketInterface::class)->__instance()
-                ->with(['client:id,uuid,entreprise', 'technicien:id,nom,prenom'])
-                ->withCount('technicien')
-                ->latest('created_at')
-                ->whereEtat(Etat::NON_DIAGNOSTIQUER)
-                ->whereStatus(Status::NON_TRAITE)
-                ->latest()->get();
-            //->paginate(20)
-            //->appends(request()->query());
-        }
+        $tickets = QueryBuilder::for(Ticket::query()
+            ->search($search)
+            ->when(! $filtered, fn (Builder $query) => $query->whereEtat(Etat::NON_DIAGNOSTIQUER)->whereStatus(Status::NON_TRAITE)))
+            ->allowedFilters(
+                AllowedFilter::scope('GetStartDate', 'filters_start_date'),
+                AllowedFilter::scope('GetEndDate', 'filters_end_date'),
+                AllowedFilter::scope('GetStatus', 'filters_status'),
+                AllowedFilter::scope('GetClient', 'filters_client'),
+                AllowedFilter::scope('GetEtat', 'filters_etat'),
+                AllowedFilter::scope('GetRetour', 'filters_retour'),
+                AllowedFilter::scope('GetPeriod', 'filters_periods'),
+            )
+            ->with([
+                'client:id,uuid,entreprise',
+                'technicien:id,nom,prenom',
+                'statuses' => fn ($statuses) => $statuses->orderByPivot('id'),
+            ])
+            ->withCount('technicien')
+            ->latest()
+            ->paginate(self::TICKETS_PER_PAGE)
+            ->withQueryString();
 
         $clients = app(ClientInterface::class)->select(['id', 'entreprise', 'uuid'])->get();
         $title = 'Nouveau Tickets';
 
-        return view('theme.pages.Ticket.index', compact('tickets', 'clients', 'title'));
+        return view('theme.pages.Ticket.index', compact('tickets', 'clients', 'title', 'search'));
     }
 
-    public function old()
-    {
-        /*$tickets = Ticket::oldTickets()
-            ->paginate(20)
-            ->appends(request()->query());*/
-        $tickets = Ticket::oldTickets()->get();
-
-        $clients = app(ClientInterface::class)->select(['id', 'entreprise', 'uuid'])->get();
-        $title = 'Tous les Tickets';
-
-        return view('theme.pages.Ticket.index', compact('tickets', 'clients', 'title'));
-    }
-
+    /**
+     * Every ticket, newest first: the search (?q=, Ticket::searchColumns()) and the
+     * appFilter[...] filters, paginated.
+     */
     public function oldTow()
     {
-        if (request()->has('appFilter') && request()->filled('appFilter')) {
-            $tickets = QueryBuilder::for(app(TicketInterface::class)->__instance())
-                ->allowedFilters(
-                    AllowedFilter::scope('GetStartDate', 'filters_start_date'),
-                    AllowedFilter::scope('GetEndDate', 'filters_end_date'),
-                    AllowedFilter::scope('GetStatus', 'filters_status'),
-                    AllowedFilter::scope('GetClient', 'filters_client'),
-                    AllowedFilter::scope('GetEtat', 'filters_etat'),
-                    AllowedFilter::scope('GetRetour', 'filters_retour'),
-                    AllowedFilter::scope('GetPeriod', 'filters_periods'),
+        $search = ListSearch::term();
 
-                )
-                ->with(['client:id,uuid,entreprise', 'technicien:id,nom,prenom'])
-                ->withCount('technicien')
-                ->oldest()->get();
-            //->paginate(20)
-            //->appends(request()->query());
-        } else {
-            $tickets = app(TicketInterface::class)->__instance()
-                ->with(['client:id,uuid,entreprise', 'technicien:id,nom,prenom'])
-                ->withCount('technicien')
-                ->oldest()->get();
-            //->paginate(20)
-            //->appends(request()->query());
-        }
+        $tickets = QueryBuilder::for(Ticket::query()->search($search))
+            ->allowedFilters(
+                AllowedFilter::scope('GetStartDate', 'filters_start_date'),
+                AllowedFilter::scope('GetEndDate', 'filters_end_date'),
+                AllowedFilter::scope('GetStatus', 'filters_status'),
+                AllowedFilter::scope('GetClient', 'filters_client'),
+                AllowedFilter::scope('GetEtat', 'filters_etat'),
+                AllowedFilter::scope('GetRetour', 'filters_retour'),
+                AllowedFilter::scope('GetPeriod', 'filters_periods'),
+            )
+            ->with([
+                'client:id,uuid,entreprise',
+                'technicien:id,nom,prenom',
+                'statuses' => fn ($statuses) => $statuses->orderByPivot('id'),
+            ])
+            ->withCount('technicien')
+            ->latest()
+            ->paginate(self::TICKETS_PER_PAGE)
+            ->withQueryString();
 
         $clients = app(ClientInterface::class)->select(['id', 'entreprise', 'uuid'])->get();
         $title = 'Tous les Tickets';
 
-        return view('theme.pages.Ticket.index', compact('tickets', 'clients', 'title'));
+        return view('theme.pages.Ticket.index', compact('tickets', 'clients', 'title', 'search'));
     }
 
     public function create()
@@ -126,11 +119,11 @@ class TicketController extends Controller
 
     public function store(TicketFormRequest $request)
     {
-        //dd($request->all());
+        // dd($request->all());
         $this->authorize('create', Ticket::class);
 
         DB::transaction(function () use ($request) {
-            $ticket = new Ticket();
+            $ticket = new Ticket;
 
             $ticket->article = $request->article;
             $ticket->description = $request->description;
@@ -184,7 +177,7 @@ class TicketController extends Controller
                     [
                         'user_id' => auth()->id(),
                         'start_at' => now(),
-                        'description' => __('status.history.' . Status::NON_TRAITE, ['user' => auth()->user()->full_name]),
+                        'description' => __('status.history.'.Status::NON_TRAITE, ['user' => auth()->user()->full_name]),
                     ]
                 );
             }
@@ -200,10 +193,10 @@ class TicketController extends Controller
         $ticket->load(['media' => function ($q) {
             $q->take(5);
         }, 'technicien:id,nom,prenom', 'client:id,entreprise', 'statuses']);
-        $ticket->load('delivery', 'invoice', 'estimate')
-            ->loadCount('delivery', 'invoice', 'estimate');
+        $ticket->load('delivery', 'invoices:id,uuid,full_number', 'estimates:id,uuid,full_number')
+            ->loadCount('delivery');
 
-        //dd($ticket->statuses()->first()->name);
+        // dd($ticket->statuses()->first()->name);
         return view('theme.pages.Ticket.__single_v2.index', compact('ticket'));
     }
 
@@ -211,12 +204,16 @@ class TicketController extends Controller
     {
         $this->authorize('update', $ticket);
 
+        if ($ticket->isClosed()) {
+            return redirect($ticket->url)->with('error', 'Ce ticket est clôturé et ne peut plus être modifié.');
+        }
+
         $ticket->load('statuses');
 
         // Get all technicians for reassignment (Super Admin only)
         $techniciens = collect();
-        if (auth()->user()->hasRole('SuperAdmin')) {
-            $techniciens = User::role('Technicien')
+        if (auth()->user()->can('ticket.reassign')) {
+            $techniciens = User::permission('ticket.work')
                 ->select('id', 'nom', 'prenom')
                 ->orderBy('nom')
                 ->orderBy('prenom')
@@ -236,6 +233,10 @@ class TicketController extends Controller
     {
         $this->authorize('update', $ticket);
 
+        if ($ticket->isClosed()) {
+            return redirect($ticket->url)->with('error', 'Ce ticket est clôturé et ne peut plus être modifié.');
+        }
+
         $createdAt = Carbon::createFromFormat('Y-m-d H:i:s', $request->date('created_at'))->format('Y-m-d H:i:s');
 
         // Check if client was changed
@@ -249,24 +250,24 @@ class TicketController extends Controller
         if ($clientChanged) {
             $oldClient = app(ClientInterface::class)->getClient($oldClientId);
             $newClient = app(ClientInterface::class)->getClient($newClientId);
-            
+
             $ticket->statuses()->attach(
                 $ticket->status,
                 [
                     'user_id' => auth()->id(),
                     'start_at' => now(),
-                    'description' => "🔄 Changement de client\n" .
-                        "Ticket #" . $ticket->code . "\n" .
-                        "Modifié par: " . auth()->user()->full_name . "\n" .
-                        "Ancien client: " . ($oldClient ? $oldClient->entreprise : 'Non défini') . "\n" .
-                        "Nouveau client: " . $newClient->entreprise . "\n" ,
+                    'description' => "🔄 Changement de client\n".
+                        'Ticket #'.$ticket->code."\n".
+                        'Modifié par: '.auth()->user()->full_name."\n".
+                        'Ancien client: '.($oldClient ? $oldClient->entreprise : 'Non défini')."\n".
+                        'Nouveau client: '.$newClient->entreprise."\n",
                 ]
             );
         }
 
         $message = 'La modification a été effectuée avec succès';
         if ($clientChanged) {
-            $message .= '. Le client a été changé vers: ' . $newClient->entreprise;
+            $message .= '. Le client a été changé vers: '.$newClient->entreprise;
         }
 
         return redirect($ticket->edit)->with('success', $message);
@@ -274,7 +275,7 @@ class TicketController extends Controller
 
     public function attachements(TicketAttachementsFormRequest $request, Ticket $ticket)
     {
-        //$this->authorize('update', $ticket);
+        // $this->authorize('update', $ticket);
 
         // dd($request->all());
         /*if ($request->hasFile('photos')) {
@@ -286,8 +287,43 @@ class TicketController extends Controller
             }
         }
 
-
         return redirect()->back()->with('success', 'Les pièces jointes ont été ajoutées avec succès');
+    }
+
+    /**
+     * Force close the ticket: a terminal status with no SLA/aging indicators, recorded in the
+     * status history with who closed it and an optional reason. Requires SuperAdmin or the
+     * ticket.close permission (route + policy).
+     */
+    public function close(Request $request, Ticket $ticket)
+    {
+        $this->authorize('close', $ticket);
+
+        $validated = $request->validate([
+            'reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        if ($ticket->isClosed()) {
+            return redirect($ticket->url)->with('success', 'Ce ticket est déjà clôturé.');
+        }
+
+        $reason = trim((string) ($validated['reason'] ?? ''));
+
+        DB::transaction(function () use ($ticket, $reason): void {
+            $ticket->update(['status' => Status::CLOSED]);
+
+            $ticket->statuses()->attach(
+                Status::CLOSED,
+                [
+                    'user_id' => auth()->id(),
+                    'start_at' => now(),
+                    'description' => __('status.history.'.Status::CLOSED, ['user' => auth()->user()->full_name])
+                        .($reason !== '' ? "\n".$reason : ''),
+                ]
+            );
+        });
+
+        return redirect($ticket->url)->with('success', 'Le ticket a été clôturé.');
     }
 
     /**
@@ -296,6 +332,10 @@ class TicketController extends Controller
     public function reassign(Request $request, Ticket $ticket)
     {
         $this->authorize('canReassign', $ticket);
+
+        if ($ticket->isClosed()) {
+            return redirect($ticket->url)->with('error', 'Ce ticket est clôturé et ne peut plus être réassigné.');
+        }
 
         $request->validate([
             'technicien_id' => 'required|exists:users,id',
@@ -306,7 +346,7 @@ class TicketController extends Controller
         $newTechnicien = User::findOrFail($request->technicien_id);
 
         // Check if the new user has Technicien role
-        if (!$newTechnicien->hasRole('Technicien')) {
+        if (! $newTechnicien->worksOnTickets()) {
             return redirect()->back()->with('error', 'L\'utilisateur sélectionné doit avoir le rôle Technicien.');
         }
 
@@ -321,14 +361,14 @@ class TicketController extends Controller
             [
                 'user_id' => auth()->id(),
                 'start_at' => now(),
-                'description' => "Réassignation du ticket par " . auth()->user()->full_name .
-                    " de " . ($oldTechnicien ? $oldTechnicien->full_name : 'Non assigné') .
-                    " vers " . $newTechnicien->full_name .
-                    ". Raison: " . $request->reassignment_reason,
+                'description' => 'Réassignation du ticket par '.auth()->user()->full_name.
+                    ' de '.($oldTechnicien ? $oldTechnicien->full_name : 'Non assigné').
+                    ' vers '.$newTechnicien->full_name.
+                    '. Raison: '.$request->reassignment_reason,
             ]
         );
 
-        return redirect()->back()->with('success', 'Le ticket a été réassigné avec succès à ' . $newTechnicien->full_name);
+        return redirect()->back()->with('success', 'Le ticket a été réassigné avec succès à '.$newTechnicien->full_name);
     }
 
     public function downloadFiles(Request $request)
@@ -341,7 +381,7 @@ class TicketController extends Controller
 
         // Download the files associated with the media in a streamed way.
         // No prob if your files are very large.
-        $fileName = 'ticket-' . Str::slug($ticket->article) . '-files.zip';
+        $fileName = 'ticket-'.Str::slug($ticket->article).'-files.zip';
 
         return MediaStream::create($fileName)->addMedia($downloads);
     }
@@ -383,9 +423,7 @@ class TicketController extends Controller
     {
         $ticket->loadCount('media');
 
-        $title = 'Tickets';
-
-        return view('theme.pages.Ticket.__media.index', compact('ticket', 'title'));
+        return view('theme.pages.Ticket.__media.index', compact('ticket'));
     }
 
     public function deleteMedia(Request $request, Ticket $ticket)
@@ -401,7 +439,7 @@ class TicketController extends Controller
 
         return redirect()->back()->with('success', 'La supprission Probleùm');
 
-        //$toDeleteIds = $request->mediaId;
+        // $toDeleteIds = $request->mediaId;
         /*if(count($toDeleteIds)) {
                 $mediaTodelete = Media::whereIn('id', $toDeleteIds)->delete();
         }*/
@@ -409,7 +447,10 @@ class TicketController extends Controller
 
     public function historical(Ticket $ticket)
     {
-        return view('theme.pages.Ticket.__historical.index', compact('ticket'));
+        $ticket->load(['client:id,entreprise', 'statuses' => fn ($statuses) => $statuses->orderByPivot('id')]);
+        $durations = TicketSla::durations($ticket);
+
+        return view('theme.pages.Ticket.__historical.index', compact('ticket', 'durations'));
     }
 
     public function ticketSettings(TicketSettings $setting, Request $request)

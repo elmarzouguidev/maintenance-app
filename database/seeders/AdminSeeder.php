@@ -31,9 +31,9 @@ class AdminSeeder extends Seeder
 
         if (! $admin) {
             $newAdmin = User::create($user);
-            $newAdmin->assignRole('SuperAdmin', 'Developper');
+            $newAdmin->assignRole('SuperAdmin');
         } else {
-            $admin->assignRole('SuperAdmin', 'Developper');
+            $admin->assignRole('SuperAdmin');
         }
     }
 }

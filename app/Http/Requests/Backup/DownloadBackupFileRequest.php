@@ -18,8 +18,8 @@ class DownloadBackupFileRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'fileName' => ['required', new PathToZip()],
-            'diskName' => ['nullable', new StoreToDisk()],
+            'fileName' => ['required', new PathToZip],
+            'diskName' => ['nullable', new StoreToDisk],
         ];
     }
 

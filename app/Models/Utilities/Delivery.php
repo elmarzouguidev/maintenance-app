@@ -11,13 +11,21 @@ use Illuminate\Database\Eloquent\Model;
 
 class Delivery extends Model
 {
-    use HasFactory;
     use GetModelByUuid;
+    use HasFactory;
     use UuidGenerator;
 
-    protected $casts = [
-        'date_end' => 'date',
-    ];
+    /**
+     * The attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'date_end' => 'date',
+        ];
+    }
 
     public function ticket()
     {

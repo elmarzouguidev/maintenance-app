@@ -1,5 +1,8 @@
-@extends('errors::illustrated-layout')
+@extends('errors.minimal')
 
-@section('title', __('Plusieurs requêtes détectées'))
-{{--@section('code', '429')--}}
-@section('message', __("Plusieurs requêtes détectées attendez s'il vous plaît 4 minutes pour contenu"))
+@section('title', 'Trop de requêtes')
+@section('code', '429')
+@section('message', "Trop de demandes en peu de temps : patientez quelques minutes avant de réessayer.")
+@section('actions')
+    <x-admin.button href="{{ url('/') }}" icon="home">Retour à l’accueil</x-admin.button>
+@endsection

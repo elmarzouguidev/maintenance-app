@@ -10,6 +10,14 @@ use Illuminate\Support\Str;
 class ReceptionSeeder extends Seeder
 {
     /**
+     * What the demo reception account may do (permissions given directly, no roles since
+     * 2026-12-01).
+     *
+     * @var list<string>
+     */
+    public const PERMISSIONS = ['ticket.photos.manage', 'ticket.delivery.browse', 'ticket.delivery.confirm'];
+
+    /**
      * Run the database seeds.
      *
      * @return void
@@ -31,9 +39,9 @@ class ReceptionSeeder extends Seeder
         if (! $reception) {
             $newReception = User::create($user);
 
-            $newReception->assignRole('Reception');
+            $newReception->givePermissionTo(self::PERMISSIONS);
         } else {
-            $reception->assignRole('Reception');
+            $reception->givePermissionTo(self::PERMISSIONS);
         }
     }
 }

@@ -8,17 +8,11 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class BLFormRequest extends FormRequest
 {
-    /**
-     * @return bool
-     */
     public function authorize(): bool
     {
         return true;
     }
 
-    /**
-     * @return array
-     */
     public function rules(): array
     {
         return [
@@ -31,7 +25,7 @@ class BLFormRequest extends FormRequest
             // 'date_due' => ['required', 'date', 'date_format:d-m-Y'],
 
             'admin_notes' => ['nullable', 'string'],
-            //'client_notes' => ['nullable', 'string'],
+            // 'client_notes' => ['nullable', 'string'],
             'condition_general' => ['nullable', 'string'],
 
             'articles' => ['required', 'array'],
@@ -39,7 +33,7 @@ class BLFormRequest extends FormRequest
             'articles.*.description' => ['nullable', 'string'],
             'articles.*.quantity' => ['required', 'integer'],
             'articles.*.prix_unitaire' => ['required', 'numeric', 'digits_between:1,20'],
-            //'articles.*.montant_ht' => ['nullable', 'numeric'],
+            // 'articles.*.montant_ht' => ['nullable', 'numeric'],
 
         ];
     }

@@ -7,7 +7,7 @@ use Illuminate\Validation\Rule;
 
 class TicketFormRequest extends FormRequest
 {
-    //protected $redirectRoute = 'dashboard';
+    // protected $redirectRoute = 'dashboard';
     /**
      * Determine if the user is authorized to make this request.
      *

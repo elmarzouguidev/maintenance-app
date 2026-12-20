@@ -2,6 +2,7 @@
 
 namespace App\Models\Finance;
 
+use App\Models\Stock\StockItem;
 use App\Traits\UuidGenerator;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -12,13 +13,14 @@ class Article extends Model
     use HasFactory;
     use UuidGenerator;
 
-    //use SoftDeletes;
+    // use SoftDeletes;
 
     protected $fillable = [
+        'stock_item_id',
         'articleable_id',
         'articleable_type',
         'designation',
-        //'description',
+        // 'description',
         'quantity',
         'prix_unitaire',
         'montant_ht',
@@ -27,16 +29,33 @@ class Article extends Model
         'taux_remise',
     ];
 
-    protected $casts = [
-        'quantity' => 'integer',
-        'remise_fix' => 'boolean',
-        //'montant_ht' => 'integer',
-        //'prix_unitaire' => 'integer'
-    ];
+    /**
+     * The attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'quantity' => 'integer',
+            'remise_fix' => 'boolean',
+            // 'montant_ht' => 'integer',
+            // 'prix_unitaire' => 'integer'
+        ];
+    }
 
     public function articleable()
     {
         return $this->morphTo();
+    }
+
+    /**
+     * Optional provenance link to a stock item (nullable; historical lines leave it null). It
+     * never affects the line's designation, quantity, price or the document totals.
+     */
+    public function stockItem()
+    {
+        return $this->belongsTo(StockItem::class)->withTrashed();
     }
 
     public function getFormatedMontantHtAttribute()
@@ -54,10 +73,10 @@ class Article extends Model
         return number_format($this->taux_remise, 2);
     }
 
-   /* public function setDescriptionAttribute($value)
-    {
-        $this->attributes['description'] = nl2br($value);
-    }*/
+    /* public function setDescriptionAttribute($value)
+     {
+         $this->attributes['description'] = nl2br($value);
+     }*/
 
     public function setDesignationAttribute($value)
     {

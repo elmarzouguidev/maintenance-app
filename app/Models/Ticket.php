@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
-use App\Collections\Ticket\TicketCollection;
 use App\Constants\Etat;
 use App\Constants\Status as TicketStatus;
 use App\Models\Finance\Estimate;
 use App\Models\Finance\Invoice;
+use App\Models\Scopes\HasSearch;
 use App\Models\Scopes\TicketScopes;
+use App\Models\Stock\StockItem;
+use App\Models\Stock\StockItemTicket;
 use App\Models\Utilities\Comment;
 use App\Models\Utilities\Delivery;
 use App\Models\Utilities\Report;
@@ -28,13 +30,14 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class Ticket extends Model implements HasMedia
 {
-    use HasFactory;
-    use UuidGenerator;
     use GetModelByUuid;
+    use HasFactory;
+    use HasSearch;
     use InteractsWithMedia;
-    //use SoftDeletes;
+    // use SoftDeletes;
 
     use TicketScopes;
+    use UuidGenerator;
 
     protected $fillable = [
         'code',
@@ -57,27 +60,43 @@ class Ticket extends Model implements HasMedia
         'created_at',
     ];
 
-    protected $casts = [
-        'can_invoiced' => 'boolean',
-        'livrable' => 'boolean',
-        'etat' => 'integer',
-        'status' => 'integer',
-        'started_at' => 'date',
-        'finished_at' => 'date',
-        'can_make_report' => 'boolean',
-        'is_retour' => 'boolean',
+    /**
+     * The attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'can_invoiced' => 'boolean',
+            'livrable' => 'boolean',
+            'etat' => 'integer',
+            'status' => 'integer',
+            'started_at' => 'date',
+            'finished_at' => 'date',
+            'can_make_report' => 'boolean',
+            'is_retour' => 'boolean',
 
-        'statuses.pivot.start_at' => 'date',
-        'statuses.pivot.end_at' => 'date',
-    ];
+            'statuses.pivot.start_at' => 'date',
+            'statuses.pivot.end_at' => 'date',
+        ];
+    }
 
     protected $appends = ['code'];
-    //protected static  $logAttributes = ['etat', 'status'];
+    // protected static  $logAttributes = ['etat', 'status'];
+
+    /**
+     * A closed ticket is terminal: the forced-close status leaves the workflow and its SLA.
+     */
+    public function isClosed(): bool
+    {
+        return (int) $this->status === TicketStatus::CLOSED;
+    }
 
     public function statuses()
     {
         return $this->belongsToMany(Status::class, 'ticket_status', 'ticket_id', 'status_id')
-            ->withPivot(['description', 'start_at', 'end_at', 'ticket_stop', 'user_id', 'ticket_id'])
+            ->withPivot(['id', 'description', 'start_at', 'end_at', 'ticket_stop', 'user_id', 'ticket_id'])
             ->withTimestamps();
     }
 
@@ -99,21 +118,19 @@ class Ticket extends Model implements HasMedia
         return $this->belongsTo(Client::class);
     }
 
-    public function estimate()
-    {
-        return $this->hasOne(Estimate::class);
-    }
-
+    /**
+     * The estimates of the ticket (ticket_estimate). The only link since 2026-12-01: the former
+     * estimates.ticket_id (estimate()) was moved into this pivot.
+     */
     public function estimates()
     {
         return $this->belongsToMany(Estimate::class, 'ticket_estimate', 'ticket_id', 'estimate_id');
     }
 
-    public function invoice()
-    {
-        return $this->hasOne(Invoice::class)->withDefault();
-    }
-
+    /**
+     * The invoices of the ticket (ticket_invoice). The only link since 2026-12-01: the former
+     * invoices.ticket_id (invoice()) was moved into this pivot.
+     */
     public function invoices()
     {
         return $this->belongsToMany(Invoice::class, 'ticket_invoice', 'ticket_id', 'invoice_id');
@@ -159,6 +176,18 @@ class Ticket extends Model implements HasMedia
         return $this->hasOne(Warranty::class);
     }
 
+    /**
+     * The stock parts requested/consumed for this ticket (stock_item_ticket). Written only
+     * through App\Services\Stock\TicketPartService; the ledger stays authoritative.
+     */
+    public function stockParts()
+    {
+        return $this->belongsToMany(StockItem::class, 'stock_item_ticket')
+            ->using(StockItemTicket::class)
+            ->withPivot(['requested_quantity', 'reserved_quantity', 'consumed_quantity', 'returned_quantity', 'note', 'added_by'])
+            ->withTimestamps();
+    }
+
     public function getUrlAttribute()
     {
         return route('admin:tickets.single', $this->uuid);
@@ -182,11 +211,6 @@ class Ticket extends Model implements HasMedia
     public function getDiagnoseUrlAttribute()
     {
         return route('admin:tickets.diagnose', $this->uuid);
-    }
-
-    public function getSendReportUrlAttribute()
-    {
-        return route('admin:tickets.diagnose.send-report', $this->uuid);
     }
 
     public function getRepearUrlAttribute()
@@ -221,7 +245,7 @@ class Ticket extends Model implements HasMedia
     public function getCodeAttribute($code)
     {
         if ($this->is_retour) {
-            return  $this->getRawOriginal('code_retour');
+            return $this->getRawOriginal('code_retour');
         } else {
             return $this->getRawOriginal('code');
         }
@@ -276,7 +300,6 @@ class Ticket extends Model implements HasMedia
         return $query->whereNotNull('user_id')->whereEtat(Etat::REPARABLE)
             ->where('can_invoiced', true)
             ->whereStatus(TicketStatus::LIVRE)
-            ->whereDoesntHave('invoice')
             ->whereDoesntHave('invoices')
             ->latest()->count();
     }
@@ -320,20 +343,15 @@ class Ticket extends Model implements HasMedia
         return $query->oldest();
     }
 
-    public function registerMediaConversions(Media $media = null): void
+    public function registerMediaConversions(?Media $media = null): void
     {
         $this->addMediaConversion('normal')
             ->width(800)
             ->height(800)
             ->sharpen(10)
-            //->optimize()
-            ->nonOptimized() //for shared hosts
-            ->nonQueued(); //for shared hosts
-    }
-
-    public function newCollection(array $models = [])
-    {
-        return new TicketCollection($models);
+            // ->optimize()
+            ->nonOptimized() // for shared hosts
+            ->nonQueued(); // for shared hosts
     }
 
     public function getAllPhotosAttribute()
@@ -347,7 +365,7 @@ class Ticket extends Model implements HasMedia
         });
 
         return $imagesPaths->all();
-        //return $images;
+        // return $images;
     }
 
     /***** */
@@ -361,7 +379,7 @@ class Ticket extends Model implements HasMedia
 
         static::creating(function ($model) {
             if (request()->has('is_retour') && request()->filled('is_retour') && request()->is_retour == 'on' && request()->filled('ticket_retoure')) {
-                //dd('Oui is retour',request()->is_retour,request()->ticket_retoure);
+                // dd('Oui is retour',request()->is_retour,request()->ticket_retoure);
                 $ticket = self::whereId(request()->ticket_retoure)->first();
 
                 $ticket->increment('retour_number');
@@ -375,7 +393,7 @@ class Ticket extends Model implements HasMedia
                 $model->code = 0000;
             } else {
                 if (self::count() <= 0) {
-                    //$number = $startFrom;
+                    // $number = $startFrom;
                     $number = \ticketApp::ticketSetting()->start_from;
                 } else {
                     $number = (self::max('code') + 1);
@@ -385,5 +403,26 @@ class Ticket extends Model implements HasMedia
                 $model->code = $number;
             }
         });
+    }
+
+    /**
+     * The ticket as an option of the document ticket picker (x-commercial.ticket-picker): its
+     * number as shown in the lists (the return number for a return) and its device.
+     *
+     * @return array{id: int, code: string, article: string}
+     */
+    public function toPickerOption(): array
+    {
+        return ['id' => $this->id, 'code' => (string) ($this->is_retour ? $this->code_retour : $this->code), 'article' => (string) $this->article];
+    }
+
+    /**
+     * The list search (HasSearch): number, return number, device, device reference or client.
+     *
+     * @return list<string>
+     */
+    protected function searchColumns(): array
+    {
+        return ['code', 'code_retour', 'article', 'article_reference', 'client.entreprise'];
     }
 }

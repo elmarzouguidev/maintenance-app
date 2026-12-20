@@ -13,10 +13,10 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class Company extends Model implements HasMedia
 {
-    use HasFactory;
-    use UuidGenerator;
     use GetModelByUuid;
+    use HasFactory;
     use InteractsWithMedia;
+    use UuidGenerator;
 
     protected $fillable = [
         'name',
@@ -35,13 +35,71 @@ class Company extends Model implements HasMedia
         'is_default',
     ];
 
-    protected $casts = [
-        'is_default' => 'boolean',
-    ];
+    /**
+     * The attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'is_default' => 'boolean',
+        ];
+    }
 
     public function clients()
     {
         return $this->hasMany(Client::class);
+    }
+
+    /**
+     * The number the next invoice of this company will get (Invoice::creating assigns it the same way).
+     */
+    public function nextInvoiceNumber(): string
+    {
+        $number = $this->invoices()->exists() ? (int) $this->invoices()->max('code') + 1 : (int) $this->invoice_start_number;
+
+        return $this->prefix_invoice.str_pad((string) $number, 5, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * The number the next estimate of this company will get (Estimate::creating assigns it the same way).
+     */
+    public function nextEstimateNumber(): string
+    {
+        $number = $this->estimates()->exists() ? (int) $this->estimates()->max('code') + 1 : (int) $this->estimate_start_number;
+
+        return $this->prefix_estimate.str_pad((string) $number, 5, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * The number the next credit note of this company will get (InvoiceAvoir::creating assigns it the same way).
+     */
+    public function nextInvoiceAvoirNumber(): string
+    {
+        $number = $this->invoicesAvoir()->exists() ? (int) $this->invoicesAvoir()->max('code') + 1 : (int) $this->invoice_avoir_start_number;
+
+        return $this->prefix_invoice_avoir.str_pad((string) $number, 5, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * The number the next purchase order of this company will get (BCommand::creating assigns it the same way).
+     */
+    public function nextBCommandNumber(): string
+    {
+        $number = $this->bCommands()->exists() ? (int) $this->bCommands()->max('code') + 1 : (int) $this->bcommand_start_number;
+
+        return $this->prefix_bcommand.str_pad((string) $number, 5, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * The number the next delivery note of this company will get (BLivraison::creating assigns it the same way).
+     */
+    public function nextBLivraisonNumber(): string
+    {
+        $number = $this->bLivraisons()->exists() ? (int) $this->bLivraisons()->max('code') + 1 : (int) $this->blivraison_start_number;
+
+        return $this->prefix_blivraison.str_pad((string) $number, 5, '0', STR_PAD_LEFT);
     }
 
     public function invoices()
@@ -79,7 +137,7 @@ class Company extends Model implements HasMedia
         return route('commercial:companies.edit', $this->uuid);
     }
 
-    public function registerMediaConversions(Media $media = null): void
+    public function registerMediaConversions(?Media $media = null): void
     {
         $this->addMediaConversion('thumb')
             ->width(200)

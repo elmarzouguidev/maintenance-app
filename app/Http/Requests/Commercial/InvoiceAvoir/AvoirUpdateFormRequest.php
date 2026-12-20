@@ -46,10 +46,10 @@ class AvoirUpdateFormRequest extends FormRequest
             'company' => ['required', 'integer'],
             'ticket' => ['nullable', 'integer'],
 
-            'invoice_number' => ['required', 'numeric'], //avoir invoice
+            'invoice_number' => ['required', 'numeric'], // avoir invoice
 
             'invoice_date' => ['required', 'date'],
-            //'due_date' => ['required', 'date'],
+            // 'due_date' => ['required', 'date'],
 
             'admin_notes' => ['nullable', 'string'],
             'payment_mode' => ['required', 'string'],
@@ -60,10 +60,10 @@ class AvoirUpdateFormRequest extends FormRequest
             'articlesnew.*.articleuuid' => ['nullable', 'uuid'],
 
             'articlesnew.*.designation' => ['nullable', 'string'],
-            //'articlesnew.*.description' => ['nullable', 'string'],
+            // 'articlesnew.*.description' => ['nullable', 'string'],
             'articlesnew.*.quantity' => ['nullable', 'integer'],
             'articlesnew.*.prix_unitaire' => ['nullable', 'numeric', 'digits_between:1,20'],
-            //'articlesnew.*.montant_ht' => ['nullable', 'numeric'],
+            // 'articlesnew.*.montant_ht' => ['nullable', 'numeric'],
             'articlesnew.*.remise' => ['nullable', 'numeric', 'digits_between:1,20'],
         ];
     }

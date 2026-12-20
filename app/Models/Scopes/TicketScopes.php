@@ -3,10 +3,24 @@
 namespace App\Models\Scopes;
 
 use App\Constants\Etat;
+use App\Constants\Status;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 
 trait TicketScopes
 {
+    /**
+     * Delivered repaired tickets that may be invoiced and have no invoice yet (the "to invoice"
+     * list and the dashboard card).
+     */
+    public function scopeAwaitingInvoice(Builder $query): void
+    {
+        $query->where('etat', Etat::REPARABLE)
+            ->where('status', Status::LIVRE)
+            ->where('can_invoiced', true)
+            ->whereDoesntHave('invoices');
+    }
+
     public function scopeFiltersStatus($query, $status)
     {
         return $query
@@ -38,31 +52,33 @@ trait TicketScopes
             try {
                 $start = Carbon::createFromFormat('d-m-Y', $startDate)->startOfDay();
                 $end = Carbon::createFromFormat('d-m-Y', $endDate)->endOfDay();
-                
+
                 return $query->whereBetween('created_at', [$start, $end]);
             } catch (\Exception $e) {
                 return $query;
             }
         }
-        
+
         if ($startDate) {
             try {
                 $start = Carbon::createFromFormat('d-m-Y', $startDate)->startOfDay();
+
                 return $query->where('created_at', '>=', $start);
             } catch (\Exception $e) {
                 return $query;
             }
         }
-        
+
         if ($endDate) {
             try {
                 $end = Carbon::createFromFormat('d-m-Y', $endDate)->endOfDay();
+
                 return $query->where('created_at', '<=', $end);
             } catch (\Exception $e) {
                 return $query;
             }
         }
-        
+
         return $query;
     }
 
@@ -71,11 +87,13 @@ trait TicketScopes
         if ($startDate) {
             try {
                 $start = Carbon::createFromFormat('d-m-Y', $startDate)->startOfDay();
+
                 return $query->where('created_at', '>=', $start);
             } catch (\Exception $e) {
                 return $query;
             }
         }
+
         return $query;
     }
 
@@ -84,11 +102,13 @@ trait TicketScopes
         if ($endDate) {
             try {
                 $end = Carbon::createFromFormat('d-m-Y', $endDate)->endOfDay();
+
                 return $query->where('created_at', '<=', $end);
             } catch (\Exception $e) {
                 return $query;
             }
         }
+
         return $query;
     }
 
@@ -130,7 +150,7 @@ trait TicketScopes
                 ]
             );
         }
-        
+
         return $query;
     }
 }

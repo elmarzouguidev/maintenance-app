@@ -5,34 +5,44 @@ declare(strict_types=1);
 namespace App\Models\Finance;
 
 use App\Models\Client;
+use App\Models\Scopes\HasSearch;
 use App\Models\Utilities\History;
 use App\Scopes\DefaultCompanyTrait;
 use App\Traits\GetModelByUuid;
 use App\Traits\UuidGenerator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
-use Illuminate\Database\Eloquent\Builder;
 
 class BLivraison extends Model
 {
-    use HasFactory;
-    use UuidGenerator;
-    use GetModelByUuid;
     use DefaultCompanyTrait;
+    use GetModelByUuid;
+    use HasFactory;
+    use HasSearch;
+    use UuidGenerator;
 
     protected $fillable = [
         'is_send',
         'condition_general',
     ];
 
-    protected $casts = [
-        'date_bl' => 'date:Y-m-d',
-        'is_send' => 'boolean',
-        'price_ht' => 'float',
-        'price_total' => 'float',
-        'price_tva' => 'float',
-    ];
+    /**
+     * The attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'date_bl' => 'date:Y-m-d',
+            'is_send' => 'boolean',
+            'price_ht' => 'float',
+            'price_total' => 'float',
+            'price_tva' => 'float',
+        ];
+    }
 
     public function client()
     {
@@ -61,7 +71,7 @@ class BLivraison extends Model
 
     public function getConditionAttribute()
     {
-        //dd($this->condition_general);
+        // dd($this->condition_general);
         return str_replace('<br />', "\n", $this->attributes['condition_general']);
     }
 
@@ -102,7 +112,7 @@ class BLivraison extends Model
 
     public function scopeFiltersCompanies(Builder $query, $company)
     {
-        //$company = Company::whereUuid($company)->firstOrFail()->id;
+        // $company = Company::whereUuid($company)->firstOrFail()->id;
 
         return $query->where('company_id', $company);
     }
@@ -162,7 +172,7 @@ class BLivraison extends Model
                 ]
             );
         }
-        
+
         return $query;
     }
 
@@ -172,18 +182,28 @@ class BLivraison extends Model
 
         static::creating(function ($model) {
             if ($model->company->bLivraisons->count() <= 0) {
-                //dd('OOO empty');
+                // dd('OOO empty');
                 $number = $model->company?->blivraison_start_number;
             } else {
-                //dd('Not empty ooo');
+                // dd('Not empty ooo');
                 $number = ($model->company?->bLivraisons->max('code') + 1);
             }
 
-            $code = str_pad("$number", 5, "0", STR_PAD_LEFT);
+            $code = str_pad("$number", 5, '0', STR_PAD_LEFT);
 
             $model->code = $code;
 
-            $model->full_number = $model->company?->prefix_blivraison . $code;
+            $model->full_number = $model->company?->prefix_blivraison.$code;
         });
+    }
+
+    /**
+     * The list search (HasSearch): number, the client's BC number or client.
+     *
+     * @return list<string>
+     */
+    protected function searchColumns(): array
+    {
+        return ['full_number', 'code', 'bc_number', 'client.entreprise'];
     }
 }

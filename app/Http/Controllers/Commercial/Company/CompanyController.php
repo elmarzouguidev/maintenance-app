@@ -7,6 +7,7 @@ use App\Http\Requests\Commercial\Company\CompanyFormRequest;
 use App\Http\Requests\Commercial\Company\CompanyUpdateFormRequest;
 use App\Models\Finance\Company;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Str;
 
 class CompanyController extends Controller
@@ -28,7 +29,7 @@ class CompanyController extends Controller
     {
         return redirect()->route('commercial:companies.index');
 
-        //dd($request->all());
+        // dd($request->all());
         /*$company = new Company();
         $company->name = $request->name;
         $company->website = $request->website;
@@ -70,21 +71,10 @@ class CompanyController extends Controller
     }
 
     /**
-     * Display the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function show($id)
-    {
-        //
-    }
-
-    /**
      * Show the form for editing the specified resource.
      *
      * @param  int  $id
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function edit(Company $company)
     {
@@ -142,7 +132,7 @@ class CompanyController extends Controller
      * Remove the specified resource from storage.
      *
      * @param  int  $id
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function destroy(Request $request)
     {

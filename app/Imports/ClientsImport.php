@@ -9,11 +9,8 @@ use Maatwebsite\Excel\Concerns\ToModel;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Maatwebsite\Excel\Concerns\WithUpserts;
 
-class ClientsImport implements ToModel, SkipsEmptyRows, WithHeadingRow, WithUpserts
+class ClientsImport implements SkipsEmptyRows, ToModel, WithHeadingRow, WithUpserts
 {
-    /**
-     * @return \Illuminate\Database\Eloquent\Model|null
-     */
     public function model(array $row): ?Model
     {
         $data = [
@@ -29,9 +26,6 @@ class ClientsImport implements ToModel, SkipsEmptyRows, WithHeadingRow, WithUpse
         return Client::create($data);
     }
 
-    /**
-     * @return string|array
-     */
     public function uniqueBy(): array|string
     {
         return ['ice', 'telephone', 'email'];

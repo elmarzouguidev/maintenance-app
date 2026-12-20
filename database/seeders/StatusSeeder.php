@@ -22,6 +22,7 @@ class StatusSeeder extends Seeder
         'Prêt à être livré',
         'Prêt à être Facturé',
         'Livré',
+        'Clôturé',
     ];
 
     /**

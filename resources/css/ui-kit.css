@@ -1,0 +1,23 @@
+/*
+ * UI kit entry (ui-kit/laravel/INSTALL.md), loaded by the kit layouts in resources/views/layouts
+ * and the maintenance page: every screen of the app. Light and dark themes come from the kit
+ * tokens (ui-kit/REFERENCE.md, "Dark mode"); dark: means <html data-theme="dark">.
+ */
+@import "tailwindcss" source(none);
+@import "../../ui-kit/theme/theme.css";
+
+/*
+ * The app views: screens move to the kit one by one, so every view is scanned (scanning a
+ * Skote view only adds unused utilities). source(none) above keeps ui-kit/ itself (its gallery
+ * and Blade sources) out. PDF, e-mail and export views keep their own inline CSS.
+ */
+@source "../views";
+@source "../js";
+@source not "../views/__pdf_templates";
+@source not "../views/exports";
+@source not "../views/theme/Emails";
+@source not "../views/theme/pdf";
+@source not "../views/theme/invoices_template";
+@source not "../views/theme/estimates_template";
+@source not "../views/theme/bons_template";
+@source not "../views/theme/pages/Ticket/__pdf";

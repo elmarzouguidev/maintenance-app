@@ -1,109 +1,22 @@
-<!doctype html>
-<html lang="en">
+@extends('layouts.guest')
 
-<head>
+@section('title', 'Nouveau mot de passe')
 
-    <meta charset="utf-8" />
-    <title>Reset password | ERP CASAMAINTENANCE</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="robots" content="noindex, nofollow" />
-    <link rel="shortcut icon" href="{{ asset('assets/images/favicon.ico') }}">
+@section('content')
+    <div class="w-full max-w-md">
+        <div class="admin-card p-6 sm:p-8">
+            <x-admin.guest-heading title="Nouveau mot de passe" description="Choisissez le nouveau mot de passe de votre compte." />
 
-    @include('theme.layouts._parts.vendor-scripts')
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+            <form method="POST" action="{{ route('password.update') }}" autocomplete="off" class="space-y-4">
+                @csrf
+                <input type="hidden" name="token" value="{{ $token }}">
 
-</head>
+                <x-admin.form-input name="email" type="email" label="E-mail" :value="$email ?? ''" autocomplete="email" required readonly />
+                <x-admin.form-input name="password" type="password" label="Nouveau mot de passe" autocomplete="new-password" required autofocus />
+                <x-admin.form-input name="password_confirmation" type="password" id="password-confirm" label="Confirmer le mot de passe" autocomplete="new-password" required />
 
-<body>
-    <div class="account-pages my-5 pt-sm-5">
-        <div class="container">
-            <div class="row justify-content-center">
-                <div class="col-md-8 col-lg-6 col-xl-5">
-                    <div class="card overflow-hidden">
-                        <div class="bg-primary bg-soft">
-                            <div class="row">
-                                <div class="col-7">
-                                    <div class="text-primary p-4">
-                                        <h5 class="text-primary"> Reset Password</h5>
-
-                                    </div>
-                                </div>
-                                <div class="col-5 align-self-end">
-                                    <img src="{{ asset('assets/images/profile-img.png') }}" alt=""
-                                        class="img-fluid">
-                                </div>
-                            </div>
-                        </div>
-                        <div class="card-body pt-0">
-                            <div>
-                                <a href="{{ route('admin:home') }}">
-                                    <div class="avatar-md profile-user-wid mb-4">
-                                        <span class="avatar-title rounded-circle bg-light">
-                                            <img src="{{ asset('assets/images/logo.svg') }}" alt=""
-                                                class="rounded-circle" height="34">
-                                        </span>
-                                    </div>
-                                </a>
-                            </div>
-
-                            <div class="p-2">
-                                @if (session('success'))
-                                    <div class="alert alert-success">
-                                        {{ session('success') }}
-                                    </div>
-                                @endif
-                                <form autocomplete="off" class="form-horizontal" action="{{ route('password.update') }}"
-                                    method="post">
-
-                                    @csrf
-                                    <input type="hidden" name="token" value="{{ $token }}">
-                                    <div class="mb-3">
-                                        <label for="useremail"
-                                            class="form-label @error('email') is-invalid @enderror">Email</label>
-                                        <input id="email" type="email"
-                                            class="form-control @error('email') is-invalid @enderror" name="email"
-                                            value="{{ $email ?? old('email') }}" required autocomplete="email" autofocus
-                                            readonly>
-
-
-                                    </div>
-                                    <div class="mb-3">
-                                        <label for="password"
-                                            class="form-label @error('password') is-invalid @enderror">Password</label>
-                                        <input id="password" type="password"
-                                            class="form-control @error('password') is-invalid @enderror" name="password"
-                                            required autocomplete="new-password">
-
-
-                                    </div>
-                                    <div class="mb-3">
-                                        <label for="password-confirm"
-                                            class="form-label @error('password_confirmation') is-invalid @enderror">Confirm
-                                            Password</label>
-                                        <input id="password-confirm" type="password" class="form-control"
-                                            name="password_confirmation" required autocomplete="new-password">
-
-
-                                    </div>
-
-                                    <div class="text-end">
-                                        <button class="btn btn-primary w-md waves-effect waves-light"
-                                            type="submit">Reset
-                                        </button>
-                                    </div>
-
-                                </form>
-                            </div>
-
-                        </div>
-                    </div>
-                    @include('theme.Authentification.auth_footer')
-
-                </div>
-            </div>
+                <x-admin.button type="submit" class="w-full">Enregistrer le mot de passe</x-admin.button>
+            </form>
         </div>
     </div>
-
-</body>
-
-</html>
+@endsection

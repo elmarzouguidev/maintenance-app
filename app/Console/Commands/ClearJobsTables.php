@@ -41,10 +41,10 @@ class ClearJobsTables extends Command
     public function handle()
     {
         foreach ($this->tables as $name) {
-            //if you don't want to truncate migrations
-            //if ($name == 'migrations') {
-            //continue;
-            //}
+            // if you don't want to truncate migrations
+            // if ($name == 'migrations') {
+            // continue;
+            // }
             DB::table($name)->truncate();
         }
 

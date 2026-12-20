@@ -11,10 +11,10 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 
 class Document extends Model implements HasMedia
 {
-    use HasFactory;
     use GetModelByUuid;
-    use UuidGenerator;
+    use HasFactory;
     use InteractsWithMedia;
+    use UuidGenerator;
 
     public function invoice()
     {

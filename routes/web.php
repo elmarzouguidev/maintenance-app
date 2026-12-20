@@ -2,8 +2,7 @@
 
 use App\Http\Controllers\Authentification\ForgotPasswordController;
 use App\Http\Controllers\Authentification\ResetPasswordController;
-use App\Http\Controllers\Importer\ImporterController;
-use App\Http\Controllers\Site\SiteController;
+use App\Http\Controllers\Developper\UiKitCheckController;
 use App\Http\Controllers\Web\PDFPublicController;
 use Illuminate\Support\Facades\Route;
 
@@ -18,7 +17,10 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-Route::get('/post', [SiteController::class, 'index']);
+// UI kit reference page (ui-kit/laravel/INSTALL.md). Never registered outside local.
+if (app()->environment('local')) {
+    Route::get('/_ui-kit-check', UiKitCheckController::class)->middleware('auth')->name('dev.ui-kit');
+}
 
 Route::redirect('/', '/app')->name('home');
 
@@ -43,10 +45,6 @@ Route::group(['prefix' => 'views'], function () {
         Route::get('/{command}', [PDFPublicController::class, 'showBL'])->name('public.show.bl');
     });
 });
-
-Route::get('/upload', [ImporterController::class, 'index']);
-Route::post('/upload', [ImporterController::class, 'upload']);
-Route::get('/batch', [ImporterController::class, 'batch']);
 
 Route::group(['prefix' => 'app'], function () {
     Route::get('password/request', [ForgotPasswordController::class, 'showLinkRequestForm'])

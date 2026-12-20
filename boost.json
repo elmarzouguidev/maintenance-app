@@ -15,7 +15,8 @@
         "spatie/laravel-permission",
         "spatie/laravel-query-builder",
         "fruitcake/laravel-debugbar",
-        "maatwebsite/excel"
+        "maatwebsite/excel",
+        "spatie/guidelines-skills"
     ],
     "sail": false,
     "skills": [
@@ -24,12 +25,16 @@
         "laravel-best-practices",
         "testing-best-practices",
         "scout-development",
-        "livewire-development",
+        "tailwindcss-development",
         "laravel-excel",
         "laravel-backup",
         "medialibrary-development",
         "laravel-permission-development",
         "laravel-query-builder",
-        "debug-using-debugbar"
+        "debug-using-debugbar",
+        "spatie-javascript",
+        "spatie-laravel-php",
+        "spatie-security",
+        "spatie-version-control"
     ]
 }

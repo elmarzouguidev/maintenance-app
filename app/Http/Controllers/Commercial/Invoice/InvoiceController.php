@@ -2,95 +2,93 @@
 
 namespace App\Http\Controllers\Commercial\Invoice;
 
+use App\Actions\Commercial\SendDocumentByMail;
+use App\Actions\Commercial\UpdateDocumentArticle;
+use App\Constants\Etat;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Commercial\Invoice\DeleteArticleFormRequest;
 use App\Http\Requests\Commercial\Invoice\InvoiceFormRequest;
 use App\Http\Requests\Commercial\Invoice\InvoiceUpdateFormRequest;
 use App\Http\Requests\Commercial\Invoice\SendEmailFormRequest;
 use App\Mail\Commercial\Invoice\SendInvoiceMail;
+use App\Models\Client;
 use App\Models\Finance\Article;
 use App\Models\Finance\Company;
 use App\Models\Finance\Estimate;
 use App\Models\Finance\Invoice;
 use App\Models\Ticket;
 use App\Repositories\Client\ClientInterface;
-use App\Repositories\Company\CompanyInterface;
 use App\Services\Commercial\Remise\RemiseCalculator;
 use App\Services\Commercial\Taxes\TVACalulator;
-use App\Services\Mail\CheckConnection;
+use App\Support\ListSearch;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Mail;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
 
 class InvoiceController extends Controller
 {
-    use TVACalulator;
     use RemiseCalculator;
+    use TVACalulator;
 
+    /**
+     * The invoices of the default company, newest first: the search (?q=, Invoice::searchColumns())
+     * and the appFilter[...] filters, 30 per page.
+     */
     public function indexFilter()
     {
-        if (request()->has('appFilter') && request()->filled('appFilter')) {
-            $invoices = QueryBuilder::for(Invoice::class)
-                ->allowedFilters(
-                    //'company_id'
-                    //AllowedFilter::exact('etat')
-                    AllowedFilter::scope('GetInvoiceDate', 'filters_date_invoice'),
-                    AllowedFilter::scope('GetCompany', 'filters_companies'),
-                    AllowedFilter::scope('GetStatus', 'filters_status'),
-                    AllowedFilter::scope('GetClient', 'filters_clients'),
-                    AllowedFilter::scope('DateBetween', 'filters_date'),
-                    AllowedFilter::scope('GetPeriod', 'filters_periods'),
+        $search = ListSearch::term();
 
-                )
-                ->latest()
-                ->where('company_id', 1)
-                ->with(['company:id,name', 'client:id,uuid,entreprise', 'bill:id,uuid,billable_id', 'ticket:id,code', 'tickets:id,code', 'avoir:id,invoice_id,uuid,code'])
-                ->withCount('avoir')
-                ->withCount('bill')
-                ->withCount('ticket')
-                ->withCount('tickets')
-
-                ->simplePaginate(30);
-            //->appends(request()->query());
-            //->get();
-        } else {
-            $invoices = Invoice::with(['company:id,name', 'client:id,uuid,entreprise', 'bill:id,uuid,billable_id', 'ticket:id,code', 'tickets:id,code', 'avoir:id,invoice_id,uuid,code'])
-                ->where('company_id', 1)
-
-                ->withCount('bill')
-                ->withCount(['avoir'])
-                ->withCount('ticket')
-                ->withCount('tickets')
-                ->latest()
-                ->simplePaginate(30);
-        }
+        $invoices = QueryBuilder::for(Invoice::query()->search($search))
+            ->allowedFilters(
+                AllowedFilter::scope('GetInvoiceDate', 'filters_date_invoice'),
+                AllowedFilter::scope('GetCompany', 'filters_companies'),
+                AllowedFilter::scope('GetStatus', 'filters_status'),
+                AllowedFilter::scope('GetClient', 'filters_clients'),
+                AllowedFilter::scope('DateBetween', 'filters_date'),
+                AllowedFilter::scope('GetPeriod', 'filters_periods'),
+            )
+            ->where('company_id', 1)
+            ->with(['company:id,name', 'client:id,uuid,entreprise', 'bill:id,uuid,billable_id', 'tickets:id,code', 'avoir:id,invoice_id,uuid,code'])
+            ->withCount(['avoir', 'bill', 'tickets'])
+            ->latest()
+            ->simplePaginate(30);
 
         $clients = app(ClientInterface::class)->select(['id', 'entreprise'])->get();
-
         $companies = Company::select(['id', 'name', 'uuid'])->get();
 
-        return view('theme.pages.Commercial.Invoice.index', compact('invoices', 'companies', 'clients'));
-    }
-
-    public function index()
-    {
-        $invoices = Invoice::with(['company', 'client'])->latest()->paginate(5);
-
-        return view('theme.pages.Commercial.Invoice.index', compact('invoices'));
+        return view('theme.pages.Commercial.Invoice.index', compact('invoices', 'companies', 'clients', 'search'));
     }
 
     public function create()
     {
         $this->authorize('create', Invoice::class);
-        if (request()->has('ticket')) {
-            $ticket = Ticket::whereUuid(request()->ticket)->firstOrFail();
-            $companies = app(CompanyInterface::class)->getCompanies(['id', 'name']);
 
-            return view('theme.pages.Commercial.Invoice.__create.index', compact('ticket', 'companies'));
-        }
+        $companies = Company::query()->get(['id', 'name', 'prefix_invoice', 'invoice_start_number']);
 
-        return view('theme.pages.Commercial.Invoice.__create.index');
+        // The number the next invoice of each company will get (display only: Invoice::creating sets it).
+        $nextNumbers = $companies->mapWithKeys(fn (Company $company): array => [$company->id => $company->nextInvoiceNumber()]);
+
+        $clients = Client::query()->orderBy('entreprise')->pluck('entreprise', 'id');
+
+        $ticket = request()->has('ticket') ? Ticket::whereUuid(request()->ticket)->firstOrFail() : null;
+
+        return view('theme.pages.Commercial.Invoice.__create.index', compact('ticket', 'companies', 'nextNumbers', 'clients'));
+    }
+
+    /**
+     * The tickets of a client that can go on a new invoice (repairable, on no invoice yet), for the
+     * create form. Replaces the Livewire component commercial.invoice.create.tickets.
+     */
+    public function clientTickets(int $client): JsonResponse
+    {
+        $tickets = Client::findOrFail($client)->tickets()
+            ->where('etat', Etat::REPARABLE)
+            ->doesntHave('invoices')
+            ->get(['id', 'code', 'code_retour', 'is_retour', 'article']);
+
+        return response()->json($tickets->map(fn (Ticket $ticket): array => $ticket->toPickerOption())->values());
     }
 
     public function single(Invoice $invoice)
@@ -117,7 +115,7 @@ class InvoiceController extends Controller
 
         $invoicesArticles = collect($articles)->map(function ($item) {
             if ($item['remise'] && $item['remise'] > 0 && $item['remise'] !== 0) {
-                //dd('ohoer');
+                // dd('ohoer');
                 $itemPrice = $item['prix_unitaire'] * $item['quantity'];
                 $finalePrice = $this->caluculateRemise($itemPrice, $item['remise']);
                 $tauxRemise = $this->calculateOnlyRemise($itemPrice, $item['remise']);
@@ -128,7 +126,7 @@ class InvoiceController extends Controller
             return collect($item)->merge(['remise' => '0', 'montant_ht' => $item['prix_unitaire'] * $item['quantity']]);
         })->toArray();
 
-        $invoice = new Invoice();
+        $invoice = new Invoice;
 
         $invoice->bl_code = $request->bl_code;
         $invoice->bc_code = $request->bc_code;
@@ -147,9 +145,6 @@ class InvoiceController extends Controller
         $invoice->price_tva = $this->calculateOnlyTva($totalPriceRemise);
 
         $invoice->client_id = $request->client;
-        if ($request->ticket) {
-            $invoice->ticket_id = $request->ticket;
-        }
 
         $invoice->company_id = $request->company;
 
@@ -158,7 +153,7 @@ class InvoiceController extends Controller
         $invoice->save();
 
         if ($request->has('estimated') && $request->filled('estimated')) {
-            //dd($request->estimated, "ouii");
+            // dd($request->estimated, "ouii");
             $estimate = Estimate::whereUuid($request->estimated)->firstOrFail();
 
             $estimate->invoice()->associate($invoice)->save();
@@ -169,7 +164,7 @@ class InvoiceController extends Controller
         $invoice->articles()->createMany($invoicesArticles);
 
         if (isset($request->tickets) && is_array($request->tickets) && count($request->tickets)) {
-            //dd($request->tickets,'Oui :::');
+            // dd($request->tickets,'Oui :::');
             $invoice->tickets()->attach($request->tickets);
         }
 
@@ -187,16 +182,15 @@ class InvoiceController extends Controller
     {
         $this->authorize('update', $invoice);
 
-        $client = $invoice->client()->first();
+        $invoice->load('articles', 'tickets:id,code,code_retour,uuid,is_retour,article', 'histories')->loadCount('bill', 'tickets');
 
-        $tickets = $client->tickets()
-            //->whereDoesntHave('invoice')
-            //->whereDoesntHave('invoices')
-            ->get();
-
-
-        $invoice->load('articles', 'tickets:id,code,code_retour,uuid,is_retour', 'histories')->loadCount('bill', 'tickets');
-
+        // The picker offers the client's repairable tickets on no invoice yet, plus this invoice's own.
+        $tickets = Ticket::query()
+            ->where('client_id', $invoice->client_id)
+            ->where('etat', Etat::REPARABLE)
+            ->where(fn ($query) => $query->doesntHave('invoices')->orWhereHas('invoices', fn ($query) => $query->whereKey($invoice->id)))
+            ->latest()
+            ->get(['id', 'code', 'code_retour', 'is_retour', 'article']);
 
         return view('theme.pages.Commercial.Invoice.__edit.index', compact('invoice', 'tickets'));
     }
@@ -244,21 +238,18 @@ class InvoiceController extends Controller
         $invoice->payment_mode = $request->payment_mode;
 
         $invoice->admin_notes = $request->admin_notes;
-        //$invoice->client_notes = $request->client_notes;
+        // $invoice->client_notes = $request->client_notes;
         $invoice->condition_general = $request->condition_general;
-        if ($request->ticket) {
-            $invoice->ticket_id = $request->ticket;
-        }
 
         $invoice->save();
 
-        if (!empty($articlesData)) {
+        if (! empty($articlesData)) {
             $invoice->articles()->createMany($articlesData);
         }
 
-        if (isset($request->tickets) && is_array($request->tickets) && count($request->tickets)) {
-            //dd($request->tickets);
-            $invoice->tickets()->sync($request->tickets);
+        // The ticket picker always posts "tickets" (empty when every ticket was removed).
+        if ($request->has('tickets')) {
+            $invoice->tickets()->sync($request->input('tickets') ?? []);
         }
         $invoice->histories()->create([
             'user_id' => auth()->id(),
@@ -272,7 +263,7 @@ class InvoiceController extends Controller
 
     public function deleteInvoice(Request $request)
     {
-        //dd($request->all());
+        // dd($request->all());
         $request->validate(['invoiceId' => 'required|uuid']);
 
         $invoice = Invoice::whereUuid($request->invoiceId)->firstOrFail();
@@ -350,36 +341,34 @@ class InvoiceController extends Controller
         ]);
     }
 
-    public function sendInvoice(SendEmailFormRequest $request)
+    /**
+     * Update one article of the invoice and the invoice totals. Replaces the Livewire component
+     * commercial.invoice.edit.edit-article.
+     */
+    public function updateArticle(Request $request, Invoice $invoice, string $article, UpdateDocumentArticle $updateArticle): RedirectResponse
     {
-        $invoice = Invoice::whereUuid($request->invoice)->first();
-        //dd($request->input('emails.*.*'),$request->collect('emails.*.*'));
-        $emails = $request->input('emails.*.*');
-        if (CheckConnection::isConnected()) {
-            Mail::to($invoice->client?->email)->send(new SendInvoiceMail($invoice));
+        $this->authorize('update', $invoice);
 
-            if (isset($emails) && is_array($emails) && count($emails)) {
-                foreach ($emails as $email) {
-                    Mail::to($email)->send(new SendInvoiceMail($invoice));
-                }
-            }
+        $article = $invoice->articles()->whereUuid($article)->firstOrFail();
 
-            if (empty(Mail::failures())) {
-                $invoice->update(['is_send' => !$invoice->is_send]);
+        $data = $request->validateWithBag('article', [
+            'designation' => ['required', 'string'],
+            'quantity' => ['required', 'integer', 'min:1'],
+            'prix_unitaire' => ['required', 'numeric', 'min:0'],
+            'remise' => ['nullable', 'numeric', 'min:0', 'max:100'],
+        ]);
 
-                //$estimate->tickets()->update(['status' => Status::EN_ATTENTE_DE_BON_DE_COMMAND]);
+        $updateArticle($invoice, $article, $data, withDiscount: true, historyDetail: 'a modifié un article de la facture');
 
-                $invoice->histories()->create([
-                    'user_id' => auth()->id(),
-                    'user' => auth()->user()->full_name,
-                    'detail' => 'A envoyer la facture par mail',
-                    'action' => 'send',
-                ]);
+        return redirect($invoice->edit_url)->with('success', "L'article a été modifier avec success");
+    }
 
-                return redirect()->back()->with('success', "l'email a été envoyé avec succès");
-            }
-        }
+    public function sendInvoice(SendEmailFormRequest $request, SendDocumentByMail $sendDocument): RedirectResponse
+    {
+        $invoice = Invoice::whereUuid($request->invoice)->firstOrFail();
 
-        return redirect()->back()->with('error', 'Email not send');
+        $sent = $sendDocument($invoice, SendInvoiceMail::class, [$invoice->client?->email, $request->input('emails.*.*', [])], 'a envoyé la facture par mail');
+
+        return redirect()->back()->with($sendDocument->flash($sent));
     }
 }

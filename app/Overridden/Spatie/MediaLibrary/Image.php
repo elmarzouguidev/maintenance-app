@@ -16,7 +16,7 @@ class Image extends ImageGenerator
 
     public function canConvert(Media $media): bool
     {
-        if (!$this->requirementsAreInstalled()) {
+        if (! $this->requirementsAreInstalled()) {
             return false;
         }
 
@@ -33,7 +33,7 @@ class Image extends ImageGenerator
 
     public function requirementsAreInstalled(): bool
     {
-        //dd('One 2');
+        // dd('One 2');
         return true;
     }
 

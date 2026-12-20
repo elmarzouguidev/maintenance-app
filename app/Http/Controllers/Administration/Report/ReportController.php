@@ -6,41 +6,18 @@ namespace App\Http\Controllers\Administration\Report;
 
 use App\Http\Controllers\Controller;
 use App\Models\Client;
-use LaravelDaily\LaravelCharts\Classes\LaravelChart;
+use App\Models\Finance\Bill;
+use App\Models\Finance\Invoice;
+use App\Support\MonthlyTotals;
+use Illuminate\Contracts\View\View;
 
 class ReportController extends Controller
 {
-    public function index()
+    public function index(): View
     {
-        $chart_options = [
-            'chart_title' => "Chiffre d'affaire",
-            'report_type' => 'group_by_date',
-            'model' => 'App\Models\Finance\Invoice',
-            'group_by_field' => 'created_at',
-            'group_by_period' => 'month',
-            'aggregate_function' => 'sum',
-            'aggregate_field' => 'price_total',
-            'chart_type' => 'line',
-            'chart_color' => '85, 110, 230',
+        $invoiceChart = MonthlyTotals::chart("Chiffre d'affaire", 'line', Invoice::query(), 'price_total');
 
-        ];
-
-        $chart_options2 = [
-            'chart_title' => 'Encaissements',
-            'report_type' => 'group_by_date',
-            'model' => 'App\Models\Finance\Bill',
-            'group_by_field' => 'created_at',
-            'group_by_period' => 'month',
-            'aggregate_function' => 'sum',
-            'aggregate_field' => 'price_total',
-            'chart_type' => 'bar',
-            'chart_color' => '85, 110, 230',
-
-        ];
-
-        $chart = new LaravelChart($chart_options);
-
-        $chart2 = new LaravelChart($chart_options2);
+        $billChart = MonthlyTotals::chart('Encaissements', 'bar', Bill::query(), 'price_total');
 
         $clientsData = Client::has('invoices')
             ->withSum('invoices', 'price_total')
@@ -51,6 +28,6 @@ class ReportController extends Controller
 
         $clients = $clientsData->sortBy([['invoices_sum_price_total', 'desc']]);
 
-        return view('theme.pages.Report.__datatable.index', compact('clients', 'chart', 'chart2'));
+        return view('theme.pages.Report.index', compact('clients', 'invoiceChart', 'billChart'));
     }
 }

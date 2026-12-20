@@ -21,14 +21,14 @@ class CreateReportsTable extends Migration
             $table->longText('content');
 
             $table->foreignId('ticket_id')
-            //->index()
-            ->constrained()
-            ->cascadeOnDelete();
+            // ->index()
+                ->constrained()
+                ->cascadeOnDelete();
 
             $table->foreignId('user_id')
            // ->index()
-            ->constrained();
-            //->cascadeOnDelete();
+                ->constrained();
+            // ->cascadeOnDelete();
 
             $table->boolean('active')->default(true);
 

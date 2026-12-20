@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Commercial\BCommand;
 
+use App\Actions\Commercial\SendDocumentByMail;
+use App\Actions\Commercial\UpdateDocumentArticle;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Commercial\BCommand\BCDeleteArticleFormRequest;
 use App\Http\Requests\Commercial\BCommand\BCFormRequest;
@@ -11,11 +13,12 @@ use App\Mail\Commercial\BC\SendBCMail;
 use App\Models\Finance\Article;
 use App\Models\Finance\BCommand;
 use App\Models\Finance\Company;
+use App\Models\Finance\Provider;
 use App\Repositories\Provider\ProviderInterface;
 use App\Services\Commercial\Taxes\TVACalulator;
-use App\Services\Mail\CheckConnection;
+use App\Support\ListSearch;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Mail;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
 
@@ -23,60 +26,60 @@ class BCommandController extends Controller
 {
     use TVACalulator;
 
+    private const COMMANDS_PER_PAGE = 30;
+
+    /**
+     * The purchase orders, newest first: the search (?q=, BCommand::searchColumns()) and the
+     * appFilter[...] filters, paginated.
+     */
     public function indexFilter()
     {
-        if (request()->has('appFilter') && request()->filled('appFilter')) {
-            $commandes = QueryBuilder::for(BCommand::class)
-                ->allowedFilters(
-                    //'company_id'
-                    //AllowedFilter::exact('etat')
-                    AllowedFilter::scope('GetBCDate', 'filters_date_bc'),
-                    AllowedFilter::scope('GetCompany', 'filters_companies'),
-                    AllowedFilter::scope('GetProvider', 'filters_providers'),
-                    AllowedFilter::scope('GetStatus', 'filters_status'),
-                    AllowedFilter::scope('DateBetween', 'filters_date'),
-                    AllowedFilter::scope('GetPeriod', 'filters_periods'),
+        $search = ListSearch::term();
 
-                )
-                ->with(['company', 'provider', 'provider.emails'])
-                ->paginate(100)
-                ->appends(request()->query());
-        //->get();
-        } else {
-            $commandes = BCommand::with(['provider', 'provider.emails', 'company'])->get();
-        }
+        $commandes = QueryBuilder::for(BCommand::query()->search($search))
+            ->allowedFilters(
+                AllowedFilter::scope('GetBCDate', 'filters_date_bc'),
+                AllowedFilter::scope('GetCompany', 'filters_companies'),
+                AllowedFilter::scope('GetProvider', 'filters_providers'),
+                AllowedFilter::scope('GetStatus', 'filters_status'),
+                AllowedFilter::scope('DateBetween', 'filters_date'),
+                AllowedFilter::scope('GetPeriod', 'filters_periods'),
+            )
+            ->with(['provider', 'company'])
+            ->latest()
+            ->paginate(self::COMMANDS_PER_PAGE)
+            ->withQueryString();
 
         $providers = app(ProviderInterface::class)->Providers(['id', 'uuid', 'entreprise', 'contact']);
-
         $companies = Company::select(['id', 'name', 'uuid'])->get();
 
-        return view('theme.pages.Commercial.BC.index', compact('commandes', 'companies', 'providers'));
-    }
-
-    public function index()
-    {
-        $commandes = BCommand::with(['provider', 'provider.emails', 'company'])->get();
-
-        return view('theme.pages.Commercial.BC.index', compact('commandes'));
+        return view('theme.pages.Commercial.BC.index', compact('commandes', 'companies', 'providers', 'search'));
     }
 
     public function create()
     {
         $this->authorize('create', BCommand::class);
 
-        return view('theme.pages.Commercial.BC.__create.index');
+        $companies = Company::query()->get(['id', 'name', 'prefix_bcommand', 'bcommand_start_number']);
+
+        // The number the next purchase order of each company will get (display only: BCommand::creating sets it).
+        $nextNumbers = $companies->mapWithKeys(fn (Company $company): array => [$company->id => $company->nextBCommandNumber()]);
+
+        $providers = Provider::query()->orderBy('entreprise')->pluck('entreprise', 'id');
+
+        return view('theme.pages.Commercial.BC.__create.index', compact('companies', 'nextNumbers', 'providers'));
     }
 
     public function single(BCommand $command)
     {
-        $command->load('articles');
+        $command->load('articles', 'provider', 'company');
 
         return view('theme.pages.Commercial.BC.__detail.index', compact('command'));
     }
 
     public function store(BCFormRequest $request)
     {
-        //dd($request->all());
+        // dd($request->all());
 
         $this->authorize('create', BCommand::class);
 
@@ -90,8 +93,7 @@ class BCommandController extends Controller
             return collect($item)->merge(['montant_ht' => $item['prix_unitaire'] * $item['quantity']]);
         })->toArray();
 
-
-        $command = new BCommand();
+        $command = new BCommand;
 
         $command->date_command = $request->date('date_command');
 
@@ -102,8 +104,6 @@ class BCommandController extends Controller
 
         $command->price_total = $this->caluculateTva($totalPrice);
         $command->price_tva = $this->calculateOnlyTva($totalPrice);
-
-       
 
         $command->provider()->associate($request->provider);
 
@@ -134,7 +134,7 @@ class BCommandController extends Controller
 
     public function update(BCUpdateFormRequest $request, BCommand $command)
     {
-        //dd($request->all());
+        // dd($request->all());
 
         $this->authorize('update', $command);
 
@@ -176,6 +176,27 @@ class BCommandController extends Controller
         return redirect($command->edit_url)->with('success', 'Le BC a été modifier avec success');
     }
 
+    /**
+     * Update one article of the purchase order and its totals (no discount on purchase orders).
+     * The former edit form re-posted these articles with the new ones and the update ignored them.
+     */
+    public function updateArticle(Request $request, BCommand $command, string $article, UpdateDocumentArticle $updateArticle): RedirectResponse
+    {
+        $this->authorize('update', $command);
+
+        $article = $command->articles()->whereUuid($article)->firstOrFail();
+
+        $data = $request->validateWithBag('article', [
+            'designation' => ['required', 'string'],
+            'quantity' => ['required', 'integer', 'min:1'],
+            'prix_unitaire' => ['required', 'numeric', 'min:0'],
+        ]);
+
+        $updateArticle($command, $article, $data, withDiscount: false, historyDetail: 'a modifié un article du BC');
+
+        return redirect($command->edit_url)->with('success', "L'article a été modifié avec succès");
+    }
+
     public function deleteCommand(Request $request)
     {
         // dd($request->all());
@@ -206,7 +227,7 @@ class BCommandController extends Controller
 
     public function deleteArticle(BCDeleteArticleFormRequest $request)
     {
-        //dd($request->all());
+        // dd($request->all());
 
         $command = BCommand::whereUuid($request->command)->firstOrFail();
 
@@ -257,36 +278,12 @@ class BCommandController extends Controller
         ]);
     }
 
-    public function sendBC(EmailFormRequest $request)
+    public function sendBC(EmailFormRequest $request, SendDocumentByMail $sendDocument): RedirectResponse
     {
-        $bc = BCommand::whereUuid($request->bc)->first();
+        $bc = BCommand::whereUuid($request->bc)->firstOrFail();
 
-        //dd($request->input('emails.*.*'),$request->collect('emails.*.*'));
-        $emails = $request->input('emails.*.*');
+        $sent = $sendDocument($bc, SendBCMail::class, [$bc->provider?->email, $request->input('emails.*.*', [])], 'a envoyé le BC par mail');
 
-        if (CheckConnection::isConnected()) {
-            if (isset($emails) && is_array($emails) && count($emails)) {
-                foreach ($emails as $email) {
-                    Mail::to($email)->send(new SendBCMail($bc));
-                }
-            }
-
-            Mail::to($bc->provider)->send(new SendBCMail($bc));
-
-            if (empty(Mail::failures())) {
-                $bc->update(['is_send' => ! $bc->is_send]);
-
-                $bc->histories()->create([
-                    'user_id' => auth()->id(),
-                    'user' => auth()->user()->full_name,
-                    'detail' => 'A envoyer le BC par mail',
-                    'action' => 'send',
-                ]);
-
-                return redirect()->back()->with('success', "l'email a été envoyé avec succès");
-            }
-        }
-
-        return redirect()->back()->with('error', 'Email not send');
+        return redirect()->back()->with($sendDocument->flash($sent));
     }
 }

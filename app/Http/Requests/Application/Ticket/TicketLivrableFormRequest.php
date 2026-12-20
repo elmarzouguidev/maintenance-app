@@ -7,13 +7,12 @@ use Illuminate\Foundation\Http\FormRequest;
 class TicketLivrableFormRequest extends FormRequest
 {
     /**
-     * Determine if the user is authorized to make this request.
-     *
-     * @return bool
+     * Only the delivery agent confirms a delivery (User::confirmsDeliveries()): the route's
+     * can:ticket.delivery.confirm also lets a SuperAdmin through, who only authorizes it.
      */
-    public function authorize()
+    public function authorize(): bool
     {
-        return true;
+        return $this->user()->confirmsDeliveries();
     }
 
     /**

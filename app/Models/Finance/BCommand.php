@@ -2,6 +2,7 @@
 
 namespace App\Models\Finance;
 
+use App\Models\Scopes\HasSearch;
 use App\Models\Utilities\History;
 use App\Scopes\DefaultCompanyTrait;
 use App\Traits\GetModelByUuid;
@@ -13,20 +14,29 @@ use Illuminate\Support\Carbon;
 
 class BCommand extends Model
 {
-    use HasFactory;
-    use UuidGenerator;
-    use GetModelByUuid;
     use DefaultCompanyTrait;
+    use GetModelByUuid;
+    use HasFactory;
+    use HasSearch;
+    use UuidGenerator;
 
     protected $fillable = [
         'is_send',
         'condition_general',
     ];
 
-    protected $casts = [
-        'date_command' => 'date:Y-m-d',
-        'is_send' => 'boolean',
-    ];
+    /**
+     * The attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'date_command' => 'date:Y-m-d',
+            'is_send' => 'boolean',
+        ];
+    }
 
     public function provider()
     {
@@ -55,7 +65,7 @@ class BCommand extends Model
 
     public function getConditionAttribute()
     {
-        //dd($this->condition_general);
+        // dd($this->condition_general);
         return str_replace('<br />', "\n", $this->attributes['condition_general']);
     }
 
@@ -96,7 +106,7 @@ class BCommand extends Model
 
     public function scopeFiltersCompanies(Builder $query, $company)
     {
-        //$company = Company::whereUuid($company)->firstOrFail()->id;
+        // $company = Company::whereUuid($company)->firstOrFail()->id;
 
         return $query->where('company_id', $company);
     }
@@ -156,7 +166,7 @@ class BCommand extends Model
                 ]
             );
         }
-        
+
         return $query;
     }
 
@@ -166,10 +176,10 @@ class BCommand extends Model
 
         static::creating(function ($model) {
             if ($model->company->bCommands->count() <= 0) {
-                //dd('OOO empty');
+                // dd('OOO empty');
                 $number = $model->company?->bcommand_start_number;
             } else {
-                //dd('Not empty ooo');
+                // dd('Not empty ooo');
                 $number = ($model->company?->bCommands->max('code') + 1);
             }
 
@@ -179,5 +189,15 @@ class BCommand extends Model
 
             $model->full_number = $model->company?->prefix_bcommand.$code;
         });
+    }
+
+    /**
+     * The list search (HasSearch): number or supplier.
+     *
+     * @return list<string>
+     */
+    protected function searchColumns(): array
+    {
+        return ['full_number', 'code', 'provider.entreprise'];
     }
 }

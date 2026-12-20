@@ -1,12 +1,16 @@
 import { defineConfig } from 'vite';
 import laravel from 'laravel-vite-plugin';
+import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
     plugins: [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.js'],
+            input: [
+                // UI kit (ui-kit/): Tailwind CSS v4 with the kit's tokens and Alpine, loaded by resources/views/layouts.
+                'resources/css/ui-kit.css',
+                'resources/js/app.js',
+            ],
             refresh: [
-                'app/Livewire/**',
                 'app/View/Components/**',
                 'lang/**',
                 'resources/lang/**',
@@ -14,9 +18,11 @@ export default defineConfig({
                 'routes/**',
             ],
         }),
+        tailwindcss(),
     ],
     server: {
         watch: {
+            // resources/views is watched so Tailwind picks up new classes during `npm run dev`.
             ignored: [
                 '**/app/**',
                 '**/bootstrap/cache/**',
@@ -24,7 +30,6 @@ export default defineConfig({
                 '**/lang/**',
                 '**/public/**',
                 '**/resources/lang/**',
-                '**/resources/views/**',
                 '**/routes/**',
                 '**/storage/**',
                 '**/tests/**',
